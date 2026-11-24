@@ -1,0 +1,1 @@
+export{n as ShortcutsList,t as default}from"./Help-D5DuO1a_.js";

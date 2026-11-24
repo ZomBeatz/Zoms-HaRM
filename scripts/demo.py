@@ -203,6 +203,13 @@ def seed(api: Api) -> None:
     vm("windows-test", dl380, 130, 4, 8, 80, "10.20.0.130", status="Standby", os="Windows 11")
     P("/services", {"device_id": plex["id"], "name": "Plex", "protocol": "HTTP", "port": 32400, "url": "http://10.20.0.100:32400/web", "status": "Running"})
 
+    # SSH logins on the machines, so the terminal, Files and Run on machines have several to show
+    # (in the demo they answer from pretend machines: harm/demosim.py).
+    for d, label, kind, user, pw in ((dl380, "Proxmox root", "SSH", "root", "demo-pve2-pass"), (docker, "SSH", "SSH", "alex", "demo-docker-pass"),
+                                     (plex, "SSH", "SSH", "alex", "demo-plex-pass"), (pi, "SSH", "SSH", "pi", "demo-pi-pass"),
+                                     (nas, "SSH", "SSH", "alex", "demo-nas-pass"), (ws, "Windows account", "OS Account", "alex", "demo-win-pass")):
+        P("/credentials", {"label": label, "kind": kind, "username": user, "password": pw, "device_id": d["id"]})
+
     # Cables
     P("/connections", {"a_device_id": r730["id"], "a_port": "SFP+ 1", "b_device_id": sw["id"], "b_port": "SFP+ 25", "medium": "DAC (SFP+)", "length": "1 m"})
     P("/connections", {"a_device_id": dl380["id"], "a_port": "SFP+ 1", "b_device_id": sw["id"], "b_port": "SFP+ 26", "medium": "DAC (SFP+)", "length": "1 m"})
@@ -296,7 +303,7 @@ def seed_status(db_path: Path) -> None:
     updates = {"lscr.io/linuxserver/plex:latest": "update", "nextcloud:29-apache": "update"}
     for vm_name, boxes in stacks.items():
         row = conn.execute("SELECT d.id, i.ip FROM devices d JOIN interfaces i ON i.device_id = d.id WHERE d.name = ?", (vm_name,)).fetchone()
-        cred = conn.execute("SELECT id FROM credentials ORDER BY id LIMIT 1").fetchone()
+        cred = conn.execute("SELECT id FROM credentials WHERE device_id = ? AND kind = 'SSH' ORDER BY id LIMIT 1", (row["id"],)).fetchone()
         conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (f"docker_conf:{row['id']}", json.dumps(
             {"host": row["ip"], "port": 22, "credential_id": cred["id"] if cred else None, "sudo": True})))
         conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (f"docker:{row['id']}", json.dumps(

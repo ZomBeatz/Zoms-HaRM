@@ -13,6 +13,7 @@ import { lockNow } from './session';
 import { applyTheme, coolantUnlocked, themeIcon, themeName } from './theme';
 import { ROUTES, prefetchPages } from './routes';
 import { NightBat } from './halloween';
+import { DemoGuide } from './tour';
 import { look } from '../lib/look';
 
 /* Sidebar: everyday pages first, the rest folded under “More”. */
@@ -262,6 +263,7 @@ export function Shell() {
       <div className="nav-scrim" onClick={closeNav} />
       <Datalists />
       <NightBat />
+      <DemoGuide />
       {updateReady ? createPortal(<div className="update-bar">A newer version of HaRM is available. <button type="button" className="sm primary" onClick={() => location.reload()}>⟳ Reload</button></div>, document.body) : null}
     </>
   );

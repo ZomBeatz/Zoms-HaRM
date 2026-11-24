@@ -53,9 +53,9 @@ _cookies: dict[str, str] = {}
 
 
 def _offline(method: str, path: str) -> bool:
-    if method == "POST" and path.startswith("/api/devices/") and path.endswith(("/collect", "/wake")):
-        return True
-    if method == "POST" and path.startswith("/api/actions/") and path.endswith("/run"):
+    # Commands, actions, the terminal, Files, Docker and Wake-on-LAN answer from pretend machines
+    # (harm/demosim.py), so only reading specs from a machine is left out here.
+    if method == "POST" and path.startswith("/api/devices/") and path.endswith("/collect"):
         return True
     return (method, path.rstrip("/")) in OFFLINE
 

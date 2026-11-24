@@ -44,6 +44,52 @@
     return isApi(req.url) ? ask(req) : realFetch(input, init);
   };
 
+  // The terminal listens with EventSource, which can't reach the worker. This stand-in asks for what's
+  // new (?once=1) every few moments and hands it on as the same events.
+  const RealEventSource = window.EventSource;
+  class DemoEventSource extends EventTarget {
+    constructor(url) {
+      super();
+      this.url = url; this.readyState = 0; this.onmessage = null; this.onerror = null; this.onopen = null;
+      this.last = 0; this.closed = false;
+      this.poll();
+    }
+    async poll() {
+      while (!this.closed) {
+        try {
+          const u = new URL(this.url, location.href);
+          u.searchParams.set('after', String(this.last));
+          u.searchParams.set('once', '1');
+          const r = await window.fetch(u.pathname + u.search);
+          if (!r.ok) { this.fire('error', new Event('error')); this.close(); return; }
+          if (this.readyState === 0) { this.readyState = 1; this.fire('open', new Event('open')); }
+          for (const block of (await r.text()).split('\n\n')) {
+            let id = '', event = 'message', data = '';
+            for (const line of block.split('\n')) {
+              if (line.startsWith('id: ')) id = line.slice(4);
+              else if (line.startsWith('event: ')) event = line.slice(7);
+              else if (line.startsWith('data: ')) data += line.slice(6);
+            }
+            if (!data) continue;
+            if (id) this.last = +id;
+            this.fire(event, new MessageEvent(event, { data, lastEventId: id }));
+            if (event === 'end') { this.close(); return; }
+          }
+        } catch { /* try again */ }
+        await new Promise((ok) => setTimeout(ok, 120));
+      }
+    }
+    fire(type, ev) {
+      this.dispatchEvent(ev);
+      const h = this['on' + type];
+      if (typeof h === 'function') h.call(this, ev);
+    }
+    close() { this.closed = true; this.readyState = 2; }
+  }
+  window.EventSource = function (url, opts) {
+    return isApi(url) ? new DemoEventSource(url) : new RealEventSource(url, opts);
+  };
+
   async function download(url) {
     const r = await window.fetch(url);
     if (!r.ok) { alert('Download failed: ' + r.status); return; }
@@ -81,7 +127,7 @@
     b.textContent = 'Live demo.';
     const long = document.createElement('span');
     long.className = 'demo-long';
-    long.textContent = ' Try anything. Changes are only saved in this browser.';
+    long.textContent = ' Try anything, even the terminal and files: the machines are pretend. Changes stay in this browser.';
     label.append(b, long);
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -92,7 +138,12 @@
     get.target = '_blank';
     get.rel = 'noopener';
     get.textContent = 'Get Zom\u2019s HaRM';
-    el.append(label, btn, get);
+    const tour = document.createElement('button');
+    tour.type = 'button';
+    tour.textContent = '🧭 Tour';
+    tour.title = 'A guided tour of the main pages';
+    tour.addEventListener('click', () => (typeof window.harmTour === 'function' ? window.harmTour() : null));
+    el.append(label, tour, btn, get);
     document.body.append(el);
     // If a visitor locks the demo, the unlock box says what to type.
     new MutationObserver(() => {

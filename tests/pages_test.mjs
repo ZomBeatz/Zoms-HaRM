@@ -93,6 +93,7 @@ try {
   if (!(await waitFor("#app *"))) throw new Error("HaRM's page didn't load.");
   await ev(`await fetch("/api/auth/login", { method: "POST", headers: { "X-HaRM": "1", "Content-Type": "application/json" }, body: JSON.stringify({ password: "demo-password" }) });`);
   await ev(`sessionStorage.setItem("harm-bat", "1");`);  // the Halloween-week bat stays away
+  await ev(`localStorage.setItem("harm-demo-start", "explore");`);  // the demo's welcome is tested on its own, below
   await cdp("Page.navigate", { url: APP + "/?pages-test" });
   if (!(await waitFor("#view h1"))) throw new Error(`Home didn't open after signing in: ${await ev("return document.body.innerText.slice(0, 300)")}`);
 
@@ -200,6 +201,38 @@ try {
   await setAi(true);
   s = await aiShown();
   if (!s.page || !s.menu || s.server !== 200) fail("AI back on", JSON.stringify(s));
+
+  console.log("Demo: welcome, guided tour, a pretend terminal, What to try");
+  await ev(`localStorage.removeItem("harm-demo-start"); localStorage.removeItem("harm-demo-tried");`);
+  await cdp("Page.navigate", { url: `${APP}/?demo#/dashboard` });
+  if (!(await waitFor(".demo-choice.primary"))) fail("demo", "the welcome didn't appear");
+  else {
+    const before = errors.length;
+    await ev(`document.querySelector(".demo-choice.primary").click()`);
+    for (let i = 0; i < 13; i++) {
+      if (!(await waitFor(".tour h3"))) { fail("tour", `step ${i + 1} didn't show`); break; }
+      await sleep(400);
+      await ev(settle);
+      const t = await ev(`return document.querySelector(".tour h3").textContent + " @ " + location.hash`);
+      if (i === 4) {  // the terminal: type into the pretend machine and see its answer
+        await waitFor(".xterm-helper-textarea");
+        await sleep(800);
+        await ev(`document.querySelector(".xterm-helper-textarea").focus()`);
+        await cdp("Input.insertText", { text: "hostname" });
+        for (const type of ["keyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: type === "keyDown" ? "\r" : undefined });
+        await sleep(600);
+        const out = await ev(`return (await fetch("/api/run/targets", { headers: { "X-HaRM": "1" } }).then((r) => r.json())).length`);
+        if (out < 5) fail("demo", `only ${out} machines to run on`);
+      }
+      if (errorsSince(before).length) { fail(`tour step ${i + 1} (${t})`, errorsSince(before).join(" | ")); break; }
+      if (i < 12) await ev(`[...document.querySelectorAll(".tour button")].find((b) => b.textContent.includes("Next")).click()`);
+    }
+    await ev(`[...document.querySelectorAll(".tour button")].find((b) => b.textContent.includes("Explore"))?.click()`);
+    await waitFor(".demo-try");
+    const ticked = await ev(`return document.querySelectorAll(".demo-try-list li.done").length`);
+    if (ticked < 8) fail("What to try", `only ${ticked} ticked after the tour`);
+    if (await ev(`return !!document.querySelector(".tour")`)) fail("tour", "still open after Explore on my own");
+  }
 } catch (e) {
   fail("test", e.message);
 } finally {

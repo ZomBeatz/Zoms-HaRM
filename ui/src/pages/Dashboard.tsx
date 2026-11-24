@@ -6,6 +6,7 @@ import { A, Badge, Bar, Card, PageHead, WarrantyCell, type Kid } from '../ui/bit
 import { CertText } from '../lib/status';
 import { NoteItem } from '../lib/notes';
 import { Pending, useLoad } from '../app/router';
+import { WhatToTry } from '../app/tour';
 
 // Favorite services, loaded with the Services page's code (only when there are any).
 const FavoriteServices = lazy(() => import('./Services').then(m => ({ default: m.FavoriteServices })));
@@ -73,6 +74,7 @@ export default function Dashboard() {
       </ol>
       <p><a className="button primary" href="#/setup">🧭 Start the setup guide</a> <span className="muted small">Walks you through all of this in about 10 minutes.</span></p>
     </div> : <>
+      <WhatToTry />
       <div className="stats">
         <Stat n={c.devices} label={`Devices · ${c.connected} hooked up`} href="#/devices" />
         <Stat n={d.open_tasks.length} label="Open tasks & issues" href="#/tasks" />

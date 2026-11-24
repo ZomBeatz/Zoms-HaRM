@@ -28,7 +28,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 
-from . import __version__, ai, aiproviders, alerts, certs, collect, crypto, db, discover, docker, files, machine, monitor, netwatch, pcbuild, power, proxmox, remote, screens, sshkey, terminal, tunnels, units, upkeep, vaultio, vnc
+from . import __version__, ai, aiproviders, alerts, certs, collect, crypto, db, demosim, discover, docker, files, machine, monitor, netwatch, pcbuild, power, proxmox, remote, screens, sshkey, terminal, tunnels, units, upkeep, vaultio, vnc
 from .models import ENTITIES, ENUMS, iface_order
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -47,7 +47,30 @@ APP_NAME = "Zom's HaRM"
 # The demos (scripts/demo.py and the online one) use made-up addresses that could belong to real
 # devices on the network they run on, so they never check, wake or run actions for real.
 DEMO = os.environ.get("HARM_DEMO") == "1"
-DEMO_NO_NETWORK = "The demo doesn't reach other devices. This works in HaRM on your own network."
+DEMO_NO_NETWORK = ("The demo's machines are pretend, so this one needs HaRM on your own network. "
+                   "The guide shows it with pictures: docs.zombeatzmedia.com/harm")
+
+
+def _demo_machine(host: str) -> dict | None:
+    """The demo device at an address, for its pretend machine (harm/demosim.py)."""
+    conn = db.connect()
+    try:
+        row = conn.execute("SELECT d.id, d.name, d.os, d.device_type FROM devices d JOIN interfaces i ON i.device_id = d.id "
+                           "WHERE i.ip = ? ORDER BY i.is_primary DESC LIMIT 1", (host,)).fetchone()
+        if not row:
+            return None
+        try:
+            snap = json.loads(db.get_meta(conn, f"docker:{row['id']}") or "{}")
+        except ValueError:
+            snap = {}
+        return {**dict(row), "containers": snap.get("containers") or []}
+    finally:
+        conn.close()
+
+
+if DEMO:  # commands, actions, the terminal and Files answer from pretend machines; nothing reaches the network
+    demosim.resolve = _demo_machine
+    remote.run_action = demosim.run_action
 
 
 BACKUP_DIR = db.DB_PATH.parent / "backups"
@@ -685,6 +708,7 @@ def auth_status(request: Request, conn=Depends(get_db)):
         "site_name": monitor.settings(conn)["site_name"],  # shown on the lock screen, to tell HaRMs apart
         "version": APP_VERSION,
         "release": __version__,
+        "demo": DEMO,
     }
 
 
@@ -1401,7 +1425,7 @@ async def docker_read(did: int, request: Request, s=Depends(require_session), co
     """List the containers (and remember how to reach this device's Docker)."""
     dev = fetch_one(conn, "devices", did)
     if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
+        return _demo_docker(conn, did)
     body = await body_json(request)
     conf, snap = _docker_get(conn, did)
     if "host" in body:
@@ -1423,7 +1447,7 @@ async def docker_check(did: int, request: Request, s=Depends(require_session), c
     """Ask the registries whether each image has a newer version (nothing is downloaded)."""
     fetch_one(conn, "devices", did)
     if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
+        return _demo_docker(conn, did, checked=True)
     conf, snap = _docker_get(conn, did)
     if not conf or not snap:
         raise HTTPException(400, "Read the containers first")
@@ -1440,9 +1464,9 @@ async def docker_check(did: int, request: Request, s=Depends(require_session), c
 async def docker_op(did: int, request: Request, s=Depends(require_session), conn=Depends(get_db)):
     """One operation on one container: update, restart, stop, start or logs. Then the list is read again."""
     dev = fetch_one(conn, "devices", did)
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     body = await body_json(request)
+    if DEMO:
+        return _demo_docker_op(conn, did, str(body.get("op") or ""), str(body.get("name") or ""))
     conf, snap = _docker_get(conn, did)
     op = str(body.get("op") or "")
     c = next((x for x in (snap or {}).get("containers", []) if x["name"] == body.get("name")), None)
@@ -1477,7 +1501,9 @@ async def docker_prune(did: int, request: Request, s=Depends(require_session), c
     """Delete images no container uses any more (left over after updates)."""
     dev = fetch_one(conn, "devices", did)
     if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
+        did_note(conn, did, "Cleaned up old Docker images (1.2 GB freed).")
+        conn.commit()
+        return {"ok": True, "freed": "1.2 GB", "output": "Total reclaimed space: 1.2GB"}
     conf, _ = _docker_get(conn, did)
     r = await _docker_run(conn, s, conf, docker.PRUNE_SCRIPT)
     m = re.search(r"Total reclaimed space:\s*(.+)", r["output"])
@@ -1486,6 +1512,43 @@ async def docker_prune(did: int, request: Request, s=Depends(require_session), c
     audit(conn, request, "docker-prune", "devices", did, dev["name"])
     conn.commit()
     return {"ok": r["ok"], "freed": m.group(1).strip() if m else "", "output": r["output"]}
+
+
+def _demo_docker(conn, did: int, checked: bool = False) -> dict:
+    """The demo: the saved list stands in for the machine's, read again just now."""
+    conf, snap = _docker_get(conn, did)
+    if not snap:
+        raise HTTPException(400, "This pretend machine has no Docker. Try the docker or plex VM")
+    snap = _docker_save(conn, did, {**snap, "at": monitor._now(), **({"checked_at": monitor._now()} if checked else {})})
+    conn.commit()
+    return {"conf": conf, "snap": snap}
+
+
+def _demo_docker_op(conn, did: int, op: str, name: str) -> dict:
+    conf, snap = _docker_get(conn, did)
+    c = next((x for x in (snap or {}).get("containers", []) if x["name"] == name), None)
+    if not c or op not in docker.OPS:
+        raise HTTPException(400, "Unknown container or operation. Read the containers again")
+    if op == "logs":
+        return {"ok": True, "output": "\n".join(f"2026-11-2{i % 4}T0{i % 10}:1{i % 6}:00Z {name}  | GET /status 200 ({3 + i} ms)"
+                                                for i in range(12))}
+    now = monitor._now().replace(" ", "T") + "Z"
+    if op in ("start", "restart", "update"):
+        c.update(state="running", started=now)
+    elif op == "stop":
+        c["state"] = "exited"
+    message = {"update": "Updated: pulled the new image and started it again.", "restart": "Restarted.",
+               "stop": "Stopped.", "start": "Started."}.get(op, "Done.")
+    if op == "update":
+        snap["updates"] = {**(snap.get("updates") or {}), c["image"]: "current"}
+        v = (snap.get("versions") or {}).get(c["image"])
+        if v and v.get("new"):
+            v["now"] = v["new"]
+    snap = _docker_save(conn, did, {**snap, "at": monitor._now()})
+    did_note(conn, did, {"update": f"Updated container {name}.", "restart": f"Restarted container {name}.",
+                         "stop": f"Stopped container {name}.", "start": f"Started container {name}."}.get(op, ""))
+    conn.commit()
+    return {"ok": True, "message": message, "output": "", "snap": snap}
 
 
 # ---------------------------------------------------------------------------
@@ -1545,7 +1608,7 @@ async def machine_check(did: int, request: Request, s=Depends(require_session), 
     """Read the machine's health, updates and backups (and its containers, if HaRM reads them)."""
     dev = fetch_one(conn, "devices", did)
     if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
+        return _machine_view(conn, did)
     body = await body_json(request)
     conf = upkeep.connection(conn, did)
     if "host" in body:
@@ -2139,8 +2202,6 @@ async def vnc_socket(ws: WebSocket, t: str = ""):
 async def terminal_open(request: Request, s=Depends(require_session), conn=Depends(get_db)):
     if not monitor.settings(conn)["terminal"]:
         raise HTTPException(403, "The terminal is turned off in Settings > Locking and security")
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     body = await body_json(request)
     did = _coerce(conn, "device_id", "fk:devices", body.get("device_id"))
     dev = fetch_one(conn, "devices", did) if did else None
@@ -2156,6 +2217,11 @@ async def terminal_open(request: Request, s=Depends(require_session), conn=Depen
             pw = None
     if not host or not user:
         raise HTTPException(400, "Enter the address and pick a login (or a username)")
+    if DEMO:
+        t = demosim.terminal_start(_owner(request), f"{user}@{host}", host, user)
+        audit(conn, request, "terminal-open", "devices" if dev else None, did, f"{dev['name'] + ': ' if dev else ''}{user}@{host}:{port} (demo)")
+        conn.commit()
+        return {"id": t.id, "label": t.label}
     terminal.reap(_owner_alive)
     try:
         if body.get("trust_new_key"):
@@ -2177,8 +2243,9 @@ def _term(request: Request, tid: str) -> "terminal.Session":
 
 
 @app.get("/api/terminal/{tid}/stream")
-async def terminal_stream(tid: str, request: Request, after: int = 0, _s=Depends(require_session)):
-    """What the machine prints, as server-sent events (the page reconnects with ?after= if it drops)."""
+async def terminal_stream(tid: str, request: Request, after: int = 0, once: bool = False, _s=Depends(require_session)):
+    """What the machine prints, as server-sent events (the page reconnects with ?after= if it drops).
+    once: answer with what's there now and stop (the online demo asks again, as it can't stream)."""
     t = _term(request, tid)
     owner = _owner(request)
     try:  # a browser that reconnects says what it already has
@@ -2203,6 +2270,8 @@ async def terminal_stream(tid: str, request: Request, after: int = 0, _s=Depends
                 return
             if not chunks:
                 yield ": still here\n\n"
+            if once:
+                return
 
     return StreamingResponse(events(), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
 
@@ -2266,14 +2335,17 @@ def _fs_path(p) -> str:
 async def files_open(request: Request, s=Depends(require_session), conn=Depends(get_db)):
     if not monitor.settings(conn)["terminal"]:
         raise HTTPException(403, "The terminal and files in HaRM are turned off in Settings > Locking and security")
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     body = await body_json(request)
     did = _coerce(conn, "device_id", "fk:devices", body.get("device_id"))
     dev = fetch_one(conn, "devices", did) if did else None
     host, port = str(body.get("host") or "").strip(), int(body.get("port") or 22)
     user, pw = _machine_login(conn, s, {"credential_id": body.get("credential_id")})
     windows = bool(dev and re.search(r"windows", dev["os"] or "", re.I))
+    if DEMO:
+        f = demosim.files_start(_owner(request), f"{user}@{host}", host, user)
+        audit(conn, request, "files-open", "devices" if dev else None, did, f"{dev['name'] + ': ' if dev else ''}{user}@{host}:{port} (demo)")
+        conn.commit()
+        return {"id": f.id, "label": f.label, "home": f.home, "user": user, "sudo_password": True, "windows": f.m.windows}
     files.start_reaper(_owner_alive)
     files.reap(_owner_alive)
     try:
@@ -2319,6 +2391,12 @@ async def files_upload(sid: str, request: Request, path: str, sudo: bool = False
     """The request body is the file, sent on to the machine in pieces as it arrives."""
     f = _fs(request, sid)
     path = _fs_path(path)
+    if DEMO:  # the pretend machine keeps it in memory (and the online demo can't start threads)
+        data = await request.body()
+        if len(data) > 25 * 1024 * 1024:
+            raise HTTPException(400, "The demo keeps files in memory, so it takes up to 25 MB")
+        size = f.upload(path, [data], sudo)
+        return {"ok": True, "size": size}
     pieces: queue.Queue = queue.Queue(maxsize=4)
 
     def chunks():
@@ -2451,7 +2529,7 @@ async def files_copy(sid: str, request: Request, _s=Depends(require_session), co
         raise HTTPException(400, "Pick something to copy")
     sudo = bool(body.get("sudo"))
     try:
-        size = await asyncio.to_thread(files.copy_between, f, folder, names, to, dest, sudo)
+        size = await asyncio.to_thread(demosim.copy_between if DEMO else files.copy_between, f, folder, names, to, dest, sudo)
     except files.FilesError as e:
         raise _fs_error(e)
     what = names[0] if len(names) == 1 else f"{len(names)} items"
@@ -2495,8 +2573,6 @@ def run_targets(files: bool = False, s=Depends(require_session), conn=Depends(ge
 async def device_run(did: int, request: Request, s=Depends(require_session), conn=Depends(get_db)):
     """Run a command (an sh script) on one machine with a saved login: its output and exit code."""
     dev = fetch_one(conn, "devices", did)
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     body = await body_json(request)
     cmd = str(body.get("command") or "").replace("\r\n", "\n").strip()
     if not cmd:
@@ -4460,11 +4536,11 @@ def _wake_targets(conn, did: int) -> tuple[str, list[str]] | None:
 @app.post("/api/devices/{did}/wake")
 def device_wake(did: int, request: Request, _s=Depends(require_session), conn=Depends(get_db)):
     dev = fetch_one(conn, "devices", did)
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     t = _wake_targets(conn, did)
     if not t:
         raise HTTPException(400, "Add the device's MAC address (Network tab) so HaRM can wake it")
+    if DEMO:  # nothing is sent: the demo's addresses are made up
+        return {"mac": t[0], "sent_to": t[1] or ["255.255.255.255"]}
     try:
         sent = monitor.wake(t[0], t[1])
     except (ValueError, OSError) as e:
@@ -4565,8 +4641,6 @@ def _action_addresses(conn, a: dict) -> list[str]:
 async def action_run(aid: int, request: Request, s=Depends(require_session), conn=Depends(get_db)):
     """Run a saved action on each of its addresses (or only the one asked for)."""
     a = fetch_one(conn, "actions", aid)
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     body = await body_json(request)
     hosts = _action_addresses(conn, a)
     if body.get("host"):

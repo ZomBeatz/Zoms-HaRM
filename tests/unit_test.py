@@ -738,6 +738,39 @@ def _():
             assert whole.count(a) == whole.count(b), (a, whole.count(a), whole.count(b))
 
 
+
+@test
+def demo_machines():
+    """the demo's pretend machines: a shell, files shared with it, and actions (nothing reaches the network)"""
+    from harm import demosim
+    demosim._machines.clear()
+    demosim.resolve = lambda host: {"10.0.0.1": {"name": "pve1", "os": "Proxmox VE 9.0", "device_type": "Hypervisor Host"},
+                                    "10.0.0.2": {"name": "pc", "os": "Windows 11", "device_type": "Workstation",
+                                                 "containers": []}}.get(host)
+    sh = demosim.Shell(demosim.machine("10.0.0.1", "root"))
+    assert sh.run("hostname")[0] == "pve1\n" and "plex" in sh.run("qm list")[0]
+    out, code = sh.run("cd /etc/pve/qemu-server && cat 100.conf | grep name")
+    assert code == 0 and out == "name: plex\n", out
+    assert sh.run("nosuchcommand")[1] == 127 and "help" in sh.run("nosuchcommand")[0]
+    sh.run("echo hello > /root/x.txt")
+    f = demosim.Files("o", "root@pve1", "10.0.0.1", "root")  # same machine: sees the terminal's file
+    assert f.read_text("/root/x.txt") == "hello\n"
+    iso = next(e for e in f.listdir("/var/lib/vz/template/iso")["entries"] if e["name"].startswith("ubuntu"))
+    assert iso["size"] > 10**9  # big files only pretend to be big
+    chunks = []
+    f.download(f"/var/lib/vz/template/iso/{iso['name']}", chunks.append)
+    assert b"made-up" in b"".join(chunks)
+    r = demosim.run_action("10.0.0.1", 22, "root", None, "script", "export X=1\napt-get update\napt-get -y upgrade")
+    assert r["ok"] and "upgraded" in r["output"], r
+    w = demosim.Files("o", "alex@pc", "10.0.0.2", "alex")
+    assert w.home == "/C:/Users/alex" and [e["name"] for e in w.listdir("/")["entries"]] == ["C:", "D:"]
+    t = demosim.Terminal("o", "root@pve1", "10.0.0.1", "root")
+    t.write("pwd\r")
+    assert "/root" in "".join(x for _, x in t.since(0, 0)[0])
+    t.write("exit\r")
+    assert t.ended
+
+
 failed = [r for r in results if r]
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")

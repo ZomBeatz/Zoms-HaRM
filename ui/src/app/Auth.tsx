@@ -1,4 +1,5 @@
 /* Unlocking, creating the master password, and using the recovery code. */
+import { demoUnlocked } from './tour';
 import { useEffect, useId, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { S, useApp } from '../lib/state';
@@ -74,7 +75,7 @@ export function AuthScreen() {
   if (mode === 'login') {
     const fields: AuthField[] = [{ k: 'password', label: 'Master password', ac: 'current-password' }];
     if (S.auth?.totp_enabled) fields.push({ k: 'totp', label: '2FA code', type: 'text', ac: 'one-time-code', inputmode: 'numeric', ph: '123456' });
-    body = <AuthForm key="login" submitLabel="Unlock" fields={fields} onSubmit={async v => { await api('POST', '/auth/login', v); await startApp(); }}
+    body = <AuthForm key="login" submitLabel="Unlock" fields={fields} onSubmit={async v => { await api('POST', '/auth/login', v); await startApp(); demoUnlocked(); }}
       footer={link('Forgot your password? Use the recovery code', 'recover')} />;
   }
   if (mode === 'recover') body = <AuthForm key="recover" submitLabel="Reset password" fields={[

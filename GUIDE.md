@@ -2,7 +2,7 @@
 
 HaRM (Hardware and Rack Manager) keeps track of your hardware: where every device lives, what's inside it, how it's networked, how to log into it, and what still needs doing. It runs on your own computer. Your phone connects to it over your home Wi-Fi, and nothing is sent to the internet.
 
-To look around first, the **[live demo](https://zombeatz.github.io/Zoms-HaRM/)** runs HaRM in your browser with made-up data (password `demo-password`), or run `python3 scripts/demo.py` for the same demo on your computer. It offers a guided tour, or a *What to try* list to explore on your own, and its machines are pretend, so the terminal, Files and Run on machines work there too.
+To look around first, the **[live demo](https://zombeatz.github.io/Zoms-HaRM/)** runs HaRM in your browser with made-up data (password `demo-password`), or run `python3 scripts/demo.py` for the same demo on your computer. It offers a guided tour, or a *What to try* list to explore on your own, and its machines are pretend, so everything that reaches a machine (the terminal, Files, the screen, Docker, updates, Discover, AI Assist) answers there too, with made-up results.
 
 The full guide, with pictures and a page for every feature, is online at https://docs.zombeatzmedia.com/harm/. This copy covers the essentials for offline use.
 

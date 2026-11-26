@@ -18,7 +18,7 @@ import tempfile
 import threading
 import time
 from contextlib import asynccontextmanager
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse, urlsplit
 
@@ -47,8 +47,6 @@ APP_NAME = "Zom's HaRM"
 # The demos (scripts/demo.py and the online one) use made-up addresses that could belong to real
 # devices on the network they run on, so they never check, wake or run actions for real.
 DEMO = os.environ.get("HARM_DEMO") == "1"
-DEMO_NO_NETWORK = ("The demo's machines are pretend, so this one needs HaRM on your own network. "
-                   "The guide shows it with pictures: docs.zombeatzmedia.com/harm")
 
 
 def _demo_machine(host: str) -> dict | None:
@@ -71,6 +69,10 @@ def _demo_machine(host: str) -> dict | None:
 if DEMO:  # commands, actions, the terminal and Files answer from pretend machines; nothing reaches the network
     demosim.resolve = _demo_machine
     remote.run_action = demosim.run_action
+    discover.scan = demosim.scan
+    discover.unifi_import = demosim.unifi_import
+    proxmox.read = demosim.proxmox_read
+    aiproviders.ask = demosim.ai_reply
 
 
 BACKUP_DIR = db.DB_PATH.parent / "backups"
@@ -1581,6 +1583,11 @@ def _machine_view(conn, did: int) -> dict:
 
 
 async def _machine_check(conn, s, did: int, conf: dict, trust: bool = False) -> None:
+    if DEMO:  # the saved health stands in for the machine's, read again just now
+        snap = upkeep.load(conn, f"machine:{did}")
+        if snap:
+            upkeep.save(conn, f"machine:{did}", {**snap, "at": upkeep.now()})
+        return
     user, pw = _machine_login(conn, s, conf)
     try:
         if trust:
@@ -1608,6 +1615,8 @@ async def machine_check(did: int, request: Request, s=Depends(require_session), 
     """Read the machine's health, updates and backups (and its containers, if HaRM reads them)."""
     dev = fetch_one(conn, "devices", did)
     if DEMO:
+        await _machine_check(conn, s, did, {})
+        conn.commit()
         return _machine_view(conn, did)
     body = await body_json(request)
     conf = upkeep.connection(conn, did)
@@ -1662,10 +1671,31 @@ async def machine_backups(did: int, request: Request, _s=Depends(require_session
     return _machine_view(conn, did)
 
 
+def _demo_machine_change(conn, request, dev: dict, what: str) -> dict:
+    """The demo: the saved health changes as if the updates were installed (or the machine restarted)."""
+    snap = upkeep.load(conn, f"machine:{dev['id']}") or {}
+    u = snap.get("updates") or {}
+    pkgs = u.get("packages") or []
+    if what == "upgrade":
+        kernel = any("kernel" in p.get("name", "") for p in pkgs)
+        snap["updates"] = {**u, "packages": [], "count": 0, "security": 0}
+        if kernel:
+            snap["reboot"] = {**(snap.get("reboot") or {}), "needed": True, "why": "A new kernel was installed"}
+        output = "".join(f"Setting up {p['name']} ({p.get('new', '')}) ...\n" for p in pkgs) + "HARM_RESULT=upgraded\n" \
+            + ("HARM_REBOOT=1\n" if kernel else "")
+    else:
+        snap["reboot"] = {**(snap.get("reboot") or {}), "needed": False, "why": ""}
+        snap["restarted_at"] = upkeep.now()
+        output = "HARM_RESULT=rebooting\n"
+    upkeep.save(conn, f"machine:{dev['id']}", {**snap, "at": upkeep.now()})
+    audit(conn, request, f"machine-{what}", "devices", dev["id"], f"{dev['name']} (worked, demo)")
+    return {"ok": True, "exit_code": 0, "output": output, "ms": 900}
+
+
 async def _machine_change(conn, s, request, did: int, what: str, script: str, timeout: int) -> dict:
     dev = fetch_one(conn, "devices", did)
     if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
+        return _demo_machine_change(conn, request, dev, what)
     conf = upkeep.connection(conn, did)
     if not conf.get("host"):
         raise HTTPException(400, "Check the machine first")
@@ -1804,7 +1834,14 @@ def maintenance(_s=Depends(require_session), conn=Depends(get_db)):
 async def maintenance_check_all(request: Request, s=Depends(require_session), conn=Depends(get_db)):
     """Check every machine HaRM can reach (and ask registries about their containers' images)."""
     if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
+        results = []
+        for dev in upkeep.devices_with_connection(conn):
+            await _machine_check(conn, s, dev["id"], {})
+            if upkeep.load(conn, f"docker:{dev['id']}") is not None:
+                _demo_docker(conn, dev["id"], checked=True)
+            results.append({"device": dev["name"], "ok": True})
+        conn.commit()
+        return {"results": results, **_maintenance(conn)}
     body = await body_json(request)
     results = []
     for dev in upkeep.devices_with_connection(conn):
@@ -1854,7 +1891,10 @@ def _pve_error(e: proxmox.ProxmoxError) -> HTTPException:
 @app.post("/api/proxmox/live")
 async def proxmox_live(request: Request, s=Depends(require_session), conn=Depends(get_db)):
     if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
+        snap = {**(upkeep.load(conn, "proxmox_live") or {"guests": [], "backups": []}), "at": upkeep.now()}
+        upkeep.save(conn, "proxmox_live", snap)
+        conn.commit()
+        return {**_maintenance(conn), "proxmox": snap}
     body = await body_json(request)
     if body.get("trust_new_cert"):
         conf = _pve_conf(conn)
@@ -1887,13 +1927,38 @@ async def background_proxmox(request: Request, s=Depends(require_session), conn=
     return {"on": bool(body.get("on"))}
 
 
+def _demo_proxmox_op(conn, request, node: str, vmid: str, op: str) -> dict:
+    if op not in proxmox.OPS:
+        raise HTTPException(400, "Unknown operation")
+    snap = upkeep.load(conn, "proxmox_live") or {"guests": []}
+    g = next((x for x in snap["guests"] if x["vmid"] == vmid), None)
+    if not g:
+        raise HTTPException(400, "That VM isn't there any more. Read Proxmox again")
+    r = {"ok": True}
+    if op == "start" or op == "reboot":
+        g.update(status="running", uptime=0 if op == "start" else 5, cpu=4.2, mem=int((g.get("maxmem") or 0) * 0.35))
+    elif op in ("shutdown", "stop"):
+        g.update(status="stopped", uptime=0, cpu=0, mem=0)
+    else:
+        r["snapshot"] = "harm-" + datetime.now(timezone.utc).strftime("%Y%m%d-%H%M")
+    snap["at"] = upkeep.now()
+    upkeep.save(conn, "proxmox_live", snap)
+    dev = conn.execute("SELECT id FROM devices WHERE vm_id = ?", (vmid,)).fetchone()
+    words = {"start": "Started", "shutdown": "Shut down", "reboot": "Rebooted", "stop": "Stopped (forced)",
+             "snapshot": f"Took snapshot {r.get('snapshot', '')} of"}[op]
+    did_note(conn, dev["id"] if dev else None, f"{words} {g['name']} ({vmid}) on Proxmox.")
+    audit(conn, request, f"proxmox-{op}", "devices", dev["id"] if dev else None, f"{g['name']} ({vmid}) on {node}: worked (demo)")
+    conn.commit()
+    return {**r, "proxmox": snap}
+
+
 @app.post("/api/proxmox/op")
 async def proxmox_op(request: Request, s=Depends(require_session), conn=Depends(get_db)):
     """Start, shut down, reboot, stop or snapshot one VM or container."""
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     body = await body_json(request)
     node, kind, vmid, op = (str(body.get(k) or "") for k in ("node", "type", "vmid", "op"))
+    if DEMO:
+        return _demo_proxmox_op(conn, request, node, vmid, op)
     try:
         px = upkeep.pve_client(conn, _pve_secret(conn, s))
         r = await asyncio.to_thread(proxmox.guest_op, px, node, kind, vmid, op, str(body.get("note") or "")[:200])
@@ -1962,8 +2027,6 @@ async def _screens_check(conn, s, did: int, body: dict) -> tuple[dict, str, int,
 async def screens_find(did: int, request: Request, s=Depends(require_session), conn=Depends(get_db)):
     """Find screens (read-only): the VNC ports the machine listens on, and whether HaRM can set one up."""
     fetch_one(conn, "devices", did)
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     v, *_ = await _screens_check(conn, s, did, await body_json(request))
     saved = _screen_saved(conn, did)
     if saved and saved.get("how") == "gnome":  # GNOME's own sharing: on while its port answers
@@ -1977,8 +2040,6 @@ async def screens_setup(did: int, request: Request, s=Depends(require_session), 
     127.0.0.1 only (X11), wayvnc as the desktop user's service on 127.0.0.1 only (Sway and other wlroots
     desktops), or GNOME's own (on the network, as GNOME does it)."""
     dev = fetch_one(conn, "devices", did)
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     body = await body_json(request)
     remove = bool(body.get("remove"))
     saved = _screen_saved(conn, did)
@@ -2048,8 +2109,6 @@ async def tunnel_open(request: Request, s=Depends(require_session), conn=Depends
     """A machine's web page through SSH (harm/tunnels.py): a port of HaRM's own, for this browser only, for a while."""
     if not monitor.settings(conn)["terminal"]:
         raise HTTPException(403, "The terminal and screen in HaRM are turned off in Settings > Locking and security")
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     body = await body_json(request)
     did = _coerce(conn, "device_id", "fk:devices", body.get("device_id"))
     if not did:
@@ -2065,6 +2124,8 @@ async def tunnel_open(request: Request, s=Depends(require_session), conn=Depends
         tport = 0
     if not 0 < tport < 65536:
         raise HTTPException(400, "Enter the web page's port on the machine (like 80, 443 or 9090)")
+    if DEMO:
+        return demosim.tunnel_open(_owner(request), did, f"{dev['name']} · {target}:{tport}", target, tport, bool(body.get("https")))
     return await _tunnel(request, s, conn, dev, host, port, body.get("credential_id"), target, tport, bool(body.get("https")),
                          bool(body.get("trust_new_key")))
 
@@ -2097,11 +2158,14 @@ async def service_tunnel(sid: int, request: Request, s=Depends(require_session),
     answer on the machine itself (or on a network only it reaches). One that's open already is reused."""
     if not monitor.settings(conn)["terminal"]:
         raise HTTPException(403, "The terminal and screen in HaRM are turned off in Settings > Locking and security")
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     sv = fetch_one(conn, "services", sid)
     dev = fetch_one(conn, "devices", sv["device_id"])
     body = await body_json(request)
+    if DEMO:
+        u0 = urlsplit(sv["url"] or "") if re.match(r"https?://", sv["url"] or "", re.I) else None
+        tp = (u0.port if u0 else None) or sv["port"] or 80
+        return {**demosim.tunnel_open(_owner(request), dev["id"], f"{sv['name']} ({dev['name']})", (u0.hostname if u0 else "") or "127.0.0.1",
+                                      tp, bool(u0 and u0.scheme == "https"), _url_rest(u0)), "path": ""}
     u = urlsplit(sv["url"] or "") if re.match(r"https?://", sv["url"] or "", re.I) else None
     try:
         tport = (u.port if u else None) or sv["port"] or (443 if u and u.scheme.lower() == "https" else 80 if u else 0)
@@ -2134,11 +2198,16 @@ def _url_rest(u) -> str:
 
 @app.get("/api/tunnels")
 def tunnel_list(request: Request, _s=Depends(require_session)):
+    if DEMO:
+        return demosim.tunnels_of(_owner(request))
     return [t.info() for t in tunnels.mine(_owner(request))]
 
 
 @app.delete("/api/tunnels/{tid}")
 def tunnel_close(tid: str, request: Request, _s=Depends(require_session), conn=Depends(get_db)):
+    if DEMO:
+        demosim.tunnel_close(tid, _owner(request))
+        return {"ok": True}
     t = tunnels.close(tid, _owner(request))
     if t:
         audit(conn, request, "web-close", "devices", t.device_id, t.label)
@@ -2151,12 +2220,13 @@ async def vnc_open(request: Request, s=Depends(require_session), conn=Depends(ge
     """A one-minute ticket for the page to open a VNC screen on one of this device's addresses."""
     if not monitor.settings(conn)["terminal"]:
         raise HTTPException(403, "The terminal and screen in HaRM are turned off in Settings > Locking and security")
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     body = await body_json(request)
     did = _coerce(conn, "device_id", "fk:devices", body.get("device_id"))
     if not did:
         raise HTTPException(400, "Open VNC from a device")
+    if DEMO:  # the page shows a picture of a made-up desktop
+        dev = fetch_one(conn, "devices", did)
+        return {"ticket": "", "label": f"{dev['name']} · {body.get('host')}:{body.get('port') or 5900}", "ssh": bool(body.get("ssh_port")), "demo": True}
     dev = fetch_one(conn, "devices", did)
     host, port = str(body.get("host") or "").strip(), int(body.get("port") or 5900)
     if host not in collect_targets(did, s, conn)["hosts"]:
@@ -2639,7 +2709,10 @@ async def collect_remote(did: int, request: Request, s=Depends(require_session),
     """Run the spec collector over SSH (or on this server) and return its output for the preview."""
     dev = fetch_one(conn, "devices", did)
     if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
+        ip = conn.execute("SELECT ip FROM interfaces WHERE device_id = ? AND ip IS NOT NULL ORDER BY is_primary DESC", (did,)).fetchone()
+        audit(conn, request, "collect", "devices", did, f"{dev['name']} (demo)")
+        conn.commit()
+        return {"output": demosim.collect_output(dict(dev), ip["ip"] if ip else "")}
     body = await body_json(request)
     try:
         if body.get("mode") == "local":
@@ -3086,8 +3159,6 @@ def ssh_key_next(s=Depends(require_session), conn=Depends(get_db)):
 @app.post("/api/ssh-key/next/place")
 async def ssh_key_next_place(request: Request, s=Depends(require_session), conn=Depends(get_db)):
     """On one machine: add the new key, check it lets HaRM in, then take the old one out."""
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     body = await body_json(request)
     place = str(body.get("place") or "")
     if place not in sshkey.places(conn):
@@ -3146,8 +3217,6 @@ def ssh_key_next_drop(s=Depends(require_session), conn=Depends(get_db)):
 async def ssh_key_machine(did: int, request: Request, s=Depends(require_session), conn=Depends(get_db)):
     """Add HaRM's public key to a login's authorized_keys on the machine (or take it out), then check it."""
     dev = fetch_one(conn, "devices", did)
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     body = await body_json(request)
     pub, priv = sshkey.public(conn), _hkey(conn, s)
     if not pub or not priv:
@@ -3186,8 +3255,6 @@ async def ssh_key_machine(did: int, request: Request, s=Depends(require_session)
 @app.post("/api/credentials/{cid}/change-on-machine")
 async def credential_change(cid: int, request: Request, s=Depends(require_session), conn=Depends(get_db)):
     """Change this login's password on a Linux machine over SSH, then keep the new one here."""
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     row = conn.execute("SELECT * FROM credentials WHERE id = ?", (cid,)).fetchone()
     if not row:
         raise HTTPException(404, "Not found")
@@ -3714,6 +3781,8 @@ def capabilities(request: Request, _s=Depends(require_session), conn=Depends(get
 
 
 def _run_scan(path: str) -> dict:
+    if DEMO:  # a made-up label, whatever the photo shows
+        return demosim.label_scan()
     tools = _tools()
     out = {"barcodes": [], "text": "", "ocr": tools["ocr"], "barcode_reader": tools["barcodes"]}
     if tools["barcodes"]:
@@ -4729,8 +4798,6 @@ def netwatch_get(_s=Depends(require_session), conn=Depends(get_db)):
 
 @app.post("/api/netwatch")
 async def netwatch_set(request: Request, _s=Depends(require_session), conn=Depends(get_db)):
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     body = await body_json(request)
     try:
         out = netwatch.save(conn, body)
@@ -4744,8 +4811,6 @@ async def netwatch_set(request: Request, _s=Depends(require_session), conn=Depen
 
 @app.post("/api/netwatch/scan")
 async def netwatch_scan(_s=Depends(require_session)):
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     if netwatch._lock.locked():
         raise HTTPException(409, "A scan is already running")
     return await netwatch.scan_now()
@@ -4775,15 +4840,16 @@ def backup_copy_get(_s=Depends(require_session), conn=Depends(get_db)):
 
 @app.post("/api/backup-copy")
 async def backup_copy_set(request: Request, _s=Depends(require_session), conn=Depends(get_db)):
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     body = await body_json(request)
     conf = _copy_conf(conn)
     folder = str(body.get("dir") or "").strip()
     keep = int(body.get("keep") or conf["keep"])
     if keep not in COPY_KEEP:
         raise HTTPException(400, "keep: 7, 14, 30 or 90")
-    if folder:
+    if folder and DEMO:  # nothing is written: the folder is only remembered
+        if not (folder.startswith("/") or re.match(r"^[A-Za-z]:\\", folder)):
+            raise HTTPException(400, "dir: enter the whole path, like /mnt/nas/harm-backups or D:\\HaRM backups")
+    elif folder:
         p = Path(folder).expanduser()
         if not p.is_absolute():
             raise HTTPException(400, "dir: enter the whole path, like /mnt/nas/harm-backups or D:\\HaRM backups")
@@ -4806,9 +4872,15 @@ async def backup_copy_set(request: Request, _s=Depends(require_session), conn=De
 
 
 @app.post("/api/backup-copy/run")
-async def backup_copy_run(_s=Depends(require_session)):
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
+async def backup_copy_run(_s=Depends(require_session), conn=Depends(get_db)):
+    if DEMO:  # as if it copied: nothing is written
+        conf = _copy_conf(conn)
+        if not conf["dir"]:
+            raise HTTPException(400, "Choose a folder first")
+        r = {"at": upkeep.now(), "ok": True, "file": f"harm-{datetime.now(timezone.utc):%Y-%m-%d}.db", "copies": min(int(conf["keep"]), 7)}
+        db.set_meta(conn, "backup_copy", json.dumps({**conf, "last": r}))
+        conn.commit()
+        return r
     r = await asyncio.to_thread(copy_backup)
     if r is None:
         raise HTTPException(400, "Choose a folder first")
@@ -4826,8 +4898,6 @@ def alerts_get(_s=Depends(require_session), conn=Depends(get_db)):
 
 @app.post("/api/alerts")
 async def alerts_set(request: Request, _s=Depends(require_session), conn=Depends(get_db)):
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
     body = await body_json(request)
     try:
         out = alerts.save(conn, body)
@@ -4840,10 +4910,14 @@ async def alerts_set(request: Request, _s=Depends(require_session), conn=Depends
 
 
 @app.post("/api/alerts/test")
-async def alerts_test(request: Request, _s=Depends(require_session)):
-    if DEMO:
-        raise HTTPException(501, DEMO_NO_NETWORK)
+async def alerts_test(request: Request, _s=Depends(require_session), conn=Depends(get_db)):
     body = await body_json(request)
+    if DEMO:  # as if it was sent: nothing leaves the demo
+        a = alerts.public(conn)
+        on = [k for k in ("ntfy", "email", "webhook") if a.get(f"{k}_on") and (not body.get("channel") or body.get("channel") == k)]
+        if not on:
+            raise HTTPException(400, "Turn on ntfy, email or a webhook first, and save")
+        return {"results": [{"channel": k, "ok": True} for k in on], "demo": True}
     results = await asyncio.to_thread(alerts.send, "Test from Zom's HaRM",
                                       "Alerts work. You'll get one like this when a device stops answering.", False,
                                       {"kind": "test"}, body.get("channel"))
@@ -4899,6 +4973,8 @@ def _latest_release() -> dict:
 
 @app.get("/api/update-check")
 async def update_check(_s=Depends(require_session), conn=Depends(get_db)):
+    if DEMO:  # the demo always runs the newest code
+        return {"enabled": True, "current": __version__, "latest": __version__, "newer": False}
     if not monitor.settings(conn)["update_check"]:
         return {"enabled": False, "current": __version__}
     try:

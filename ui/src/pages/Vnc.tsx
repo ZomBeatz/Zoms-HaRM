@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import RFB from '@novnc/novnc';
 import { api, GET } from '../api/client';
 import { A, Btn, PageHead, Small } from '../ui/bits';
+import { asset } from '../lib/util';
 import { copy, toast } from '../ui/overlay';
 import { screensDialog } from '../dialogs/screens';
 
@@ -36,6 +37,7 @@ export default function Vnc({ q }: { q: URLSearchParams }) {
   const [toSend, setToSend] = useState('');
   const [fromIt, setFromIt] = useState('');
   const [live, setLive] = useState(false);
+  const [demo, setDemo] = useState(false);  // the demo: a picture of a made-up desktop
   const saved = useRef('');  // 'sent' once the saved login's password was tried: if it's refused, ask next time
   useEffect(() => {
     let closed = false;
@@ -45,6 +47,7 @@ export default function Vnc({ q }: { q: URLSearchParams }) {
         const r = await api('POST', '/vnc', { device_id: +(q.get('d') || 0), host: q.get('h'), port: +(q.get('p') || 5900),
           ...(q.get('s') ? { ssh_port: +(q.get('s') || 22), credential_id: +(q.get('c') || 0), trust_new_key: trust } : {}) });
         if (closed || !box.current) return;
+        if (r.demo) { setLabel(r.label); setSsh(r.ssh); setState(''); setLive(true); setDemo(true); return; }
         setLabel(r.label); setSsh(r.ssh); setState('Connecting…');
         const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/vnc/ws?t=${encodeURIComponent(r.ticket)}`;
         const c = new RFB(box.current, url, { wsProtocols: ['binary'] });
@@ -91,9 +94,10 @@ export default function Vnc({ q }: { q: URLSearchParams }) {
         } });
     } catch (e) { toast((e as Error).message, 'bad'); }
   };
-  const pasteIn = () => { rfb.current?.clipboardPasteFrom(toSend); toast('Sent to the machine’s clipboard: paste it there'); };
+  const pasteIn = () => { rfb.current?.clipboardPasteFrom(toSend); if (demo) setFromIt(toSend); toast('Sent to the machine’s clipboard: paste it there'); };
   const typeIn = () => {
     const c = rfb.current;
+    if (demo) { toast(`Typed ${Math.min(toSend.length, 2000)} characters (into the picture: it’s the demo)`); return; }
     if (!c) return;
     const text = toSend.slice(0, 2000);
     for (const ch of text) c.sendKey(keysym(ch), null);
@@ -134,6 +138,7 @@ export default function Vnc({ q }: { q: URLSearchParams }) {
           <Small label="⧉ Copy" onClick={() => copy(fromIt, 'Copied')} /></> : <p className="muted small">Nothing yet: copy something on the machine.</p>}
       </div>
     </div> : null}
-    <div className="term-box vnc-box" ref={box} />
+    {demo ? <p className="muted small">The demo shows a picture of a made-up desktop. In your own HaRM this is the machine’s live screen: mouse, keyboard and clipboard.</p> : null}
+    <div className="term-box vnc-box" ref={box}>{demo ? <img className="vnc-demo" src={asset('demo/screen.svg')} alt="A made-up Linux desktop with a terminal and a file manager open" /> : null}</div>
   </div>;
 }

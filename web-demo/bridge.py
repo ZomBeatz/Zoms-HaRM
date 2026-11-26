@@ -43,21 +43,17 @@ os.makedirs(os.path.join(os.path.dirname(__file__), "harm", "static"), exist_ok=
 from harm import db, main  # noqa: E402
 
 PASSWORD = "demo-password"
-NEEDS_LAN = "This needs HaRM running on your own network. The online demo can't reach other devices or the internet."
-# Endpoints that talk to other machines, programs or AI services: answered with NEEDS_LAN.
-OFFLINE = [("POST", "/api/scan"), ("POST", "/api/ai/ask"), ("POST", "/api/catalog/update"),
-           ("POST", "/api/discover/scan"), ("POST", "/api/discover/unifi"), ("POST", "/api/discover/proxmox"),
-           ("GET", "/api/update-check")]
-
-_cookies: dict[str, str] = {}
+NEEDS_LAN = "This needs HaRM running on your own network. The online demo can't reach the internet."
+# Everything that reaches a machine answers from pretend ones (harm/demosim.py); only downloading the
+# parts library needs the internet.
+OFFLINE = [("POST", "/api/catalog/update")]
 
 
 def _offline(method: str, path: str) -> bool:
-    # Commands, actions, the terminal, Files, Docker and Wake-on-LAN answer from pretend machines
-    # (harm/demosim.py), so only reading specs from a machine is left out here.
-    if method == "POST" and path.startswith("/api/devices/") and path.endswith("/collect"):
-        return True
     return (method, path.rstrip("/")) in OFFLINE
+
+
+_cookies: dict[str, str] = {}
 
 
 def _keep_cookies(headers) -> None:

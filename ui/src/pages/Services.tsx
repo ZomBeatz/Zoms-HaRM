@@ -10,7 +10,7 @@ import { editEntity } from '../lib/forms';
 import { runAction } from '../lib/actions';
 import { CertText, ServicePill } from '../lib/status';
 import { SERVICE_COLORS, SERVICE_ICONS, serviceIcon } from '../lib/serviceIcons';
-import { fmtMs, prefGet, prefSet, timeAgo, type Row } from '../lib/util';
+import { asset, fmtMs, prefGet, prefSet, timeAgo, type Row } from '../lib/util';
 import { choose, copy, modal, toast, type ModalCtl } from '../ui/overlay';
 import { formDialog } from '../ui/form';
 import { A, Btn, Card, MenuButton, PageHead, Small, Table, type MenuItem } from '../ui/bits';
@@ -53,7 +53,7 @@ export async function openThroughSsh(s: Svc, trust = false): Promise<void> {
   if (w) { w.opener = null; w.document.title = 'Opening…'; }
   try {
     const r = await api('POST', `/services/${s.id}/tunnel`, { trust_new_key: trust });
-    const url = `${r.scheme}://${location.hostname}:${r.port}${r.path || '/'}`;
+    const url = r.demo_page ? new URL(asset(r.demo_page), location.href).href : `${r.scheme}://${location.hostname}:${r.port}${r.path || '/'}`;
     if (w) w.location.href = url; else window.open(url, '_blank', 'noopener');
   } catch (e) {
     w?.close();

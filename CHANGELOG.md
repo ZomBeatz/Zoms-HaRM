@@ -6,6 +6,7 @@
 - The demo opens with a choice: **Show me around**, a guided tour of 13 pages (Home, a rack, a device, its drives, a terminal, Files, Run on machines, Status, Docker, the IP map, spare parts and logins), or **Let me explore**.
 - Exploring puts a **What to try** list on Home that ticks itself off as you go. **🧭 Tour** at the top of the online demo starts the tour again.
 - The demo's machines are pretend instead of out of reach: the terminal, Files (on Linux and Windows), Run on machines, actions, Docker, Health and Wake-on-LAN all answer, from a small made-up machine for each device. Type `help` in a terminal to see what it knows.
+- Everything else that reaches a machine answers too, with made-up results: installing updates and restarting, Check all, Proxmox (start, stop, snapshot), Find screens and setting one up, the screen (a picture of a desktop, with the clipboard), web pages through SSH (a stand-in page), HaRM's SSH key, changing a password on the machine, Import specs, Discover (scan, UniFi, Proxmox), the new-device watch, AI Assist (a made-up reply: no photo is sent), label photos, alerts and backup copies. Nothing leaves the demo.
 - Six machines have SSH logins now (and Alex's desktop a Windows one), so Run on machines and Files have more to show.
 - A link to one demo page (like the guide's *Try it in the demo*) opens that page without the welcome.
 

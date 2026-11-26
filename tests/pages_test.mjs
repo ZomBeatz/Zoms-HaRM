@@ -232,6 +232,12 @@ try {
     const ticked = await ev(`return document.querySelectorAll(".demo-try-list li.done").length`);
     if (ticked < 8) fail("What to try", `only ${ticked} ticked after the tour`);
     if (await ev(`return !!document.querySelector(".tour")`)) fail("tour", "still open after Explore on my own");
+    // The screen: a picture of a made-up desktop. Discover: a made-up network.
+    const t = await ev(`return (await fetch("/api/run/targets", { headers: { "X-HaRM": "1" } }).then((r) => r.json()))[0]`);
+    await ev(`location.hash = ${JSON.stringify("#/vnc?d=")} + ${JSON.stringify(String(t.device_id))} + "&h=" + ${JSON.stringify(t.host)} + "&p=5900&s=22&c=" + ${JSON.stringify(String(t.credential_id))}`);
+    if (!(await waitFor("#view img.vnc-demo", 8000))) fail("demo screen", "no picture of a desktop");
+    const found = await ev(`return (await fetch("/api/discover/scan", { method: "POST", headers: { "X-HaRM": "1", "Content-Type": "application/json" }, body: JSON.stringify({ cidr: "192.168.10.0/24" }) }).then((r) => r.json())).hosts?.length`);
+    if (!(found > 3)) fail("demo Discover", `the scan found ${found}`);
   }
 } catch (e) {
   fail("test", e.message);

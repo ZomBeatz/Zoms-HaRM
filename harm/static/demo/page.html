@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A machine's page · Zom's HaRM demo</title>
+  <link rel="stylesheet" href="page.css">
+  <script src="page.js" defer></script>
+</head>
+<body>
+  <header class="bar"><span class="dot"></span><span id="what">A machine's web page</span><span class="addr mono" id="at"></span></header>
+  <main>
+    <section class="note">
+      <h1>This is where the machine's own page opens</h1>
+      <p>In your own HaRM, this tab shows <b class="mono" id="at2">the page</b>, a page that only answers on the machine itself.
+        HaRM signs in over SSH with the saved login and passes the page through that encrypted connection, only for your browser, and closes it when HaRM locks.</p>
+      <p>The demo's machines are pretend, so here's a stand-in for the page.</p>
+    </section>
+    <section class="grid" aria-label="A made-up admin page">
+      <div class="card"><div class="k">CPU</div><div class="v">12%</div><div class="meter"><span class="m12"></span></div></div>
+      <div class="card"><div class="k">Memory</div><div class="v">5.8 of 16 GB</div><div class="meter"><span class="m36"></span></div></div>
+      <div class="card"><div class="k">Disk /</div><div class="v">58 of 124 GB</div><div class="meter"><span class="m47"></span></div></div>
+      <div class="card"><div class="k">Up</div><div class="v">41 days</div><div class="k">load 0.42</div></div>
+    </section>
+    <section class="card wide">
+      <div class="k">Services</div>
+      <ul>
+        <li><span class="ok">●</span> sshd <span class="muted">running</span></li>
+        <li><span class="ok">●</span> docker <span class="muted">running · 5 containers</span></li>
+        <li><span class="ok">●</span> cron <span class="muted">running</span></li>
+        <li><span class="warn">●</span> apt-daily-upgrade <span class="muted">2 updates waiting</span></li>
+      </ul>
+    </section>
+    <p class="muted small">Close this tab to go back to HaRM. <a href="https://docs.zombeatzmedia.com/harm/connect" target="_blank" rel="noopener">How web pages through SSH work ↗</a></p>
+  </main>
+</body>
+</html>

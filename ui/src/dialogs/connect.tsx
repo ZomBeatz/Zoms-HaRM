@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { api, GET } from '../api/client';
 import { S } from '../lib/state';
-import { downloadText, type Row } from '../lib/util';
+import { asset, downloadText, type Row } from '../lib/util';
 import { choose, copy, modal, toast, type ModalCtl } from '../ui/overlay';
 import { Btn, Spinner } from '../ui/bits';
 import { screensDialog } from './screens';
@@ -84,7 +84,8 @@ function Connect({ m, dev }: { m: ModalCtl; dev: Row }) {
   const filesUrl = `#/files?${new URLSearchParams({ d: String(dev.id), h: host, p: String(p), c: cred })}`;
   const find = () => screensDialog({ dev, host, port: p, cred: +cred, user, saved: t.screen,
     open: (vp: number, vcred?: number) => go(`#/vnc?${new URLSearchParams({ d: String(dev.id), h: host, p: String(vp), c: cred, s: String(p), ...(vcred ? { vc: String(vcred) } : {}) })}`) });
-  const tunUrl = (x: Row) => `${x.scheme}://${location.hostname}:${x.port}/`;
+  // The demo opens a pretend page instead (x.demo_page).
+  const tunUrl = (x: Row) => x.demo_page ? new URL(asset(x.demo_page), location.href).href : `${x.scheme}://${location.hostname}:${x.port}/`;
   const web = async (trust = false) => {
     const w = window.open('', '_blank');  // opened now, while it's still a click, so it isn't blocked
     if (w) { w.opener = null; w.document.title = 'Opening…'; }

@@ -101,9 +101,11 @@ The full guide, with pictures, is at **[docs.zombeatzmedia.com/harm](https://doc
 **[Open the online demo](https://zombeatz.github.io/Zoms-HaRM/)**: the real app with a made-up home lab, running entirely in your browser. Nothing is installed and nothing you type leaves your device.
 
 - **Show me around** takes a 3-minute guided tour of the main pages. **Let me explore** puts a *What to try* list on Home that ticks itself off. **🧭 Tour** at the top starts the tour again any time.
-- The machines are pretend, so the terminal, Files, Run on machines, actions and Docker all work: type `help` in a terminal to see what it knows.
+- The machines are pretend, so everything that reaches a machine works too: the terminal, Files, Run on machines, actions, Docker, updates, the screen, web pages through SSH, Import specs, Discover, Proxmox, AI Assist and label photos. They answer with made-up results, and nothing leaves your browser. Type `help` in a terminal to see what it knows.
 - Your changes stay in that browser until you press **Reset demo** (or a newer demo is published). The password, if you lock it, is `demo-password`.
-- Scanning the network, UniFi, Proxmox, Import specs, the VNC screen and AI Assist need HaRM on your own network.
+- Only downloading the parts library needs the internet (the demo already has it).
+
+<p align="center"><img src="docs/screenshots/demo-tour.png" alt="The demo's guided tour, on the rack page" width="800"></p>
 
 Or run the same demo on your computer, in a separate copy that never touches your data:
 

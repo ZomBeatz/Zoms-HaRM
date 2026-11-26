@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="DejaVu Sans, Verdana, sans-serif">
+  <title>A made-up Linux desktop (the HaRM demo's screen)</title>
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1d3b53"/>
+      <stop offset="1" stop-color="#0f1a26"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="800" fill="url(#wall)"/>
+  <circle cx="1040" cy="560" r="220" fill="#2580c3" opacity=".12"/>
+  <circle cx="1120" cy="480" r="120" fill="#ec6a3f" opacity=".10"/>
+  <!-- top panel -->
+  <rect width="1280" height="30" fill="#11161d"/>
+  <text x="14" y="20" fill="#e6e8ef" font-size="13">Applications</text>
+  <text x="120" y="20" fill="#9aa3b5" font-size="13">Places</text>
+  <text x="1150" y="20" fill="#e6e8ef" font-size="13">Tue 14:32</text>
+  <circle cx="1120" cy="15" r="5" fill="#3ecf7a"/>
+  <!-- desktop icons -->
+  <g fill="#e6e8ef" font-size="12" text-anchor="middle">
+    <rect x="40" y="70" width="48" height="40" rx="6" fill="#4fb0ec"/><text x="64" y="128">Home</text>
+    <rect x="40" y="160" width="48" height="40" rx="6" fill="#4fb0ec"/><text x="64" y="218">media</text>
+    <rect x="40" y="250" width="48" height="48" rx="6" fill="#c9d1dc"/><text x="64" y="316">notes.txt</text>
+  </g>
+  <!-- file manager -->
+  <g>
+    <rect x="150" y="80" width="560" height="380" rx="8" fill="#f6f7f9"/>
+    <rect x="150" y="80" width="560" height="34" rx="8" fill="#dde1e7"/>
+    <rect x="150" y="104" width="560" height="10" fill="#dde1e7"/>
+    <text x="170" y="102" fill="#1b1f27" font-size="13" font-weight="bold">/home/alex — File Manager</text>
+    <circle cx="690" cy="97" r="6" fill="#e5534b"/><circle cx="670" cy="97" r="6" fill="#f0b429"/><circle cx="650" cy="97" r="6" fill="#3ecf7a"/>
+    <rect x="150" y="114" width="140" height="346" fill="#eceff3"/>
+    <g fill="#1b1f27" font-size="13">
+      <text x="166" y="144">Home</text><text x="166" y="170">Desktop</text><text x="166" y="196">Documents</text>
+      <text x="166" y="222">Downloads</text><text x="166" y="248">media (NAS)</text>
+    </g>
+    <g font-size="13" fill="#1b1f27">
+      <rect x="312" y="134" width="56" height="44" rx="5" fill="#4fb0ec"/><text x="340" y="196" text-anchor="middle">compose</text>
+      <rect x="402" y="134" width="56" height="44" rx="5" fill="#4fb0ec"/><text x="430" y="196" text-anchor="middle">backups</text>
+      <rect x="492" y="134" width="56" height="44" rx="5" fill="#4fb0ec"/><text x="520" y="196" text-anchor="middle">scripts</text>
+      <rect x="582" y="130" width="44" height="52" rx="4" fill="#c9d1dc"/><text x="604" y="196" text-anchor="middle">.env</text>
+      <rect x="318" y="222" width="44" height="52" rx="4" fill="#c9d1dc"/><text x="340" y="290" text-anchor="middle">NOTES.txt</text>
+      <rect x="408" y="222" width="44" height="52" rx="4" fill="#ec6a3f"/><text x="430" y="290" text-anchor="middle">rack.jpg</text>
+    </g>
+    <text x="312" y="446" fill="#5b6375" font-size="12">6 items · 41.2 GB free</text>
+  </g>
+  <!-- terminal -->
+  <g>
+    <rect x="520" y="300" width="640" height="380" rx="8" fill="#14161c" stroke="#2c313c"/>
+    <rect x="520" y="300" width="640" height="32" rx="8" fill="#1c1f27"/>
+    <text x="540" y="321" fill="#e6e8ef" font-size="13" font-weight="bold">alex@docker: ~</text>
+    <g font-family="DejaVu Sans Mono, monospace" font-size="14">
+      <text x="540" y="360" fill="#3ecf7a">alex@docker<tspan fill="#e6e8ef">:</tspan><tspan fill="#4fb0ec">~</tspan><tspan fill="#e6e8ef">$ docker ps --format '{{.Names}}  {{.Status}}'</tspan></text>
+      <text x="540" y="384" fill="#e6e8ef">portainer     Up 6 days</text>
+      <text x="540" y="406" fill="#e6e8ef">nextcloud     Up 2 minutes (healthy)</text>
+      <text x="540" y="428" fill="#e6e8ef">nextcloud-db  Up 6 days</text>
+      <text x="540" y="450" fill="#e6e8ef">uptime-kuma   Up 6 days (healthy)</text>
+      <text x="540" y="482" fill="#3ecf7a">alex@docker<tspan fill="#e6e8ef">:</tspan><tspan fill="#4fb0ec">~</tspan><tspan fill="#e6e8ef">$ df -h /</tspan></text>
+      <text x="540" y="506" fill="#e6e8ef">Filesystem   Size  Used Avail Use% Mounted on</text>
+      <text x="540" y="528" fill="#e6e8ef">/dev/sda1    124G   58G   61G  49% /</text>
+      <text x="540" y="560" fill="#3ecf7a">alex@docker<tspan fill="#e6e8ef">:</tspan><tspan fill="#4fb0ec">~</tspan><tspan fill="#e6e8ef">$ </tspan></text>
+      <rect x="652" y="547" width="9" height="17" fill="#4fb0ec"/>
+    </g>
+  </g>
+  <!-- bottom dock -->
+  <rect x="440" y="740" width="400" height="44" rx="12" fill="#11161d" opacity=".9"/>
+  <g>
+    <rect x="460" y="748" width="28" height="28" rx="6" fill="#4fb0ec"/>
+    <rect x="504" y="748" width="28" height="28" rx="6" fill="#ec6a3f"/>
+    <rect x="548" y="748" width="28" height="28" rx="6" fill="#3ecf7a"/>
+    <rect x="592" y="748" width="28" height="28" rx="6" fill="#f0b429"/>
+    <rect x="636" y="748" width="28" height="28" rx="6" fill="#9aa3b5"/>
+  </g>
+  <text x="1260" y="790" fill="#9aa3b5" font-size="12" text-anchor="end">The HaRM demo: a picture, not a real screen</text>
+</svg>

@@ -230,6 +230,9 @@ def seed(api: Api) -> None:
     note("clusters", cluster["id"], "note", "Upgrade both nodes together. Migrate VMs first.")
     _ = broken
 
+    # AI Assist set up with a local AI service (in the demo, a made-up reply comes back instead: harm/demosim.py).
+    api("POST", "/ai/config", {"provider": "compatible", "model": "llava:13b", "base_url": "http://ai.home.lan:11434/v1", "web": False})
+
     # A PC build in progress
     b = P("/builds", {"name": "Alex's gaming upgrade", "purpose": "Gaming PC", "budget": 1500})
     for cat, name, price, acquire in (("cpu", "AMD Ryzen 7 9800X3D", 479, "Ordered"), ("motherboard", "ASUS TUF B650-PLUS WIFI", 199, "Need"),

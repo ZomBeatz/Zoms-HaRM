@@ -769,6 +769,22 @@ def demo_machines():
     assert "/root" in "".join(x for _, x in t.since(0, 0)[0])
     t.write("exit\r")
     assert t.ended
+    # HaRM's own scripts get the answer that means they worked, and the real parsers accept what comes back.
+    from harm import collect, screens, sshkey
+    assert demosim.run_action("10.0.0.1", 22, "root", None, "script", sshkey.install_script("ssh-ed25519 AAAA x"))["output"] == "HARM_RESULT=added"
+    vm = {"10.0.0.3": {"name": "docker", "os": "Debian 13", "device_type": "Virtual Machine"}}
+    demosim.resolve = lambda host: vm.get(host)
+    v = screens.parse(demosim.run_action("10.0.0.3", 22, "alex", None, "script", screens.CHECK)["output"])
+    assert v["can_setup"] and v["how"] == "x11vnc", v
+    assert demosim.run_action("10.0.0.3", 22, "alex", None, "script", screens.setup_script(5900, 0, "apt-get"))["output"] == "HARM_RESULT=ok"
+    assert screens.parse(demosim.run_action("10.0.0.3", 22, "alex", None, "script", screens.CHECK)["output"])["harm"] == "active"
+    specs = collect.parse(demosim.collect_output({"name": "pve1", "manufacturer": "Dell", "model": "PowerEdge R730", "device_type": "Hypervisor Host"}))
+    assert specs["device"]["model"] == "PowerEdge R730" and specs["memory"][0]["quantity"] == 8 and len(specs["disks"]) == 7
+    import asyncio
+    found = asyncio.run(demosim.scan("192.168.10.0/24"))["hosts"]
+    assert found and all(h["ip"].startswith("192.168.10.") for h in found)
+    from harm import ai
+    assert ai.parse(demosim.ai_reply({}, None, "", [])["text"])["items"]
 
 
 failed = [r for r in results if r]

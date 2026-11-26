@@ -163,8 +163,9 @@ export function WhatToTry() {
 export function DemoGuide() {
   const step = useTour(s => s.step);
   useEffect(() => {
-    if (!isDemo() || quiet()) return;
+    if (!isDemo()) return;
     (window as unknown as { harmTour?: () => void }).harmTour = startTour;
+    if (quiet()) return;  // the guide's screenshots start the tour themselves
     // A link to one page (“Try it in the demo” in the guide) opens that page; Home offers the tour later.
     if (!prefGet(START)) {
       if (/^#?\/?(dashboard)?$/.test(location.hash)) setTimeout(welcome, 400); else prefSet(START, 'link');

@@ -32,6 +32,11 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Build the demo
         run: python web-demo/build.py --out demo-site --python python
+      # Search engines should send people to the app's page on zombeatzmedia.com, not straight into the demo.
+      - name: Keep the demo out of search results
+        run: |
+          sed -i 's|</head>|<meta name="robots" content="noindex"></head>|' demo-site/index.html
+          grep -q 'content="noindex"' demo-site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: demo-site

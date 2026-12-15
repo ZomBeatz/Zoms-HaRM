@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Report it on Discord
+    url: https://discord.gg/7gpsQyM7T7
+    about: No GitHub account needed. Bugs and ideas go in #harm-feedback on the ZomBeatz Discord, questions in #harm-chat.
   - name: Guide and troubleshooting
     url: https://docs.zombeatzmedia.com/harm/troubleshooting
     about: Answers to the most common problems and questions.
@@ -8,4 +11,4 @@ contact_links:
     about: Please don't open a public issue for security problems. This page says how to tell us privately.
   - name: Email us instead
     url: https://docs.zombeatzmedia.com/harm/contact
-    about: Rather not use GitHub? Email info@zombeatzmedia.com, or use Send feedback in HaRM (Settings > About).
+    about: Rather not use GitHub? Email info@zombeatzmedia.com, or use Email us in HaRM (Settings > About > Report a bug or get help).

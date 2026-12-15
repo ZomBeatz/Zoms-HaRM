@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.4
 
 **Report a bug or get help**
 - **Settings > About > Report a bug or get help**: **Join the Discord**, **Report a bug** and **Request a feature** open the ZomBeatz Discord (bugs and ideas in #harm-feedback, chat in #harm-chat), **Report on GitHub** opens a new issue with your version filled in, and **Email us** starts an email. It shows your HaRM version and how it runs (Docker, Windows or Linux), with **Copy** to paste into a post. Nothing personal is sent.
@@ -13,6 +13,9 @@
 - Everything else that reaches a machine answers too, with made-up results: installing updates and restarting, Check all, Proxmox (start, stop, snapshot), Find screens and setting one up, the screen (a picture of a desktop, with the clipboard), web pages through SSH (a stand-in page), HaRM's SSH key, changing a password on the machine, Import specs, Discover (scan, UniFi, Proxmox), the new-device watch, AI Assist (a made-up reply: no photo is sent), label photos, alerts and backup copies. Nothing leaves the demo.
 - Six machines have SSH logins now (and Alex's desktop a Windows one), so Run on machines and Files have more to show.
 - A link to one demo page (like the guide's *Try it in the demo*) opens that page without the welcome.
+
+**Fixed**
+- The terminal no longer fails to open in a browser without WebGL2 (some virtual machines and remote desktops). It says it can't draw there instead.
 
 ## 0.3.3
 

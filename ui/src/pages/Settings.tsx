@@ -211,9 +211,9 @@ function sendFeedback(runsOn: string) {
   location.href = `mailto:info@zombeatzmedia.com?subject=${encodeURIComponent(`Zom's HaRM feedback (${v})`)}&body=${encodeURIComponent(body)}`;
 }
 function githubIssue(runsOn: string) {
-  const body = ['**What did you do?**', '', '', '**What happened, and what did you expect?**', '', '',
-    '**Error message** (on Docker: `docker logs zoms-harm`)', '', '', '---', bugDetails(runsOn)].join('\n');
-  return `https://github.com/ZomBeatz/Zoms-HaRM/issues/new?body=${encodeURIComponent(body)}`;
+  // The repo's bug form (blank issues are off): its "version" and "more" boxes are filled in from the address.
+  const q = new URLSearchParams({ template: 'bug.yml', version: S.auth?.release || '', more: bugDetails(runsOn) });
+  return `https://github.com/ZomBeatz/Zoms-HaRM/issues/new?${q}`;
 }
 
 function HelpCard({ runsOn }: { runsOn: string }) {

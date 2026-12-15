@@ -2,20 +2,15 @@
 
 ## 0.3.4
 
-**Report a bug or get help**
-- **Settings > About > Report a bug or get help**: **Join the Discord**, **Report a bug** and **Request a feature** open the ZomBeatz Discord (bugs and ideas in #harm-feedback, chat in #harm-chat), **Report on GitHub** opens a new issue with your version filled in, and **Email us** starts an email. It shows your HaRM version and how it runs (Docker, Windows or Linux), with **Copy** to paste into a post. Nothing personal is sent.
-- **Help & guide** has a **Report a bug or get help** section that says what to include.
+**Report bugs from the app, and an easier demo.**
 
-**An easier demo**
-- The demo opens with a choice: **Show me around**, a guided tour of 13 pages (Home, a rack, a device, its drives, a terminal, Files, Run on machines, Status, Docker, the IP map, spare parts and logins), or **Let me explore**.
-- Exploring puts a **What to try** list on Home that ticks itself off as you go. **🧭 Tour** at the top of the online demo starts the tour again.
-- The demo's machines are pretend instead of out of reach: the terminal, Files (on Linux and Windows), Run on machines, actions, Docker, Health and Wake-on-LAN all answer, from a small made-up machine for each device. Type `help` in a terminal to see what it knows.
-- Everything else that reaches a machine answers too, with made-up results: installing updates and restarting, Check all, Proxmox (start, stop, snapshot), Find screens and setting one up, the screen (a picture of a desktop, with the clipboard), web pages through SSH (a stand-in page), HaRM's SSH key, changing a password on the machine, Import specs, Discover (scan, UniFi, Proxmox), the new-device watch, AI Assist (a made-up reply: no photo is sent), label photos, alerts and backup copies. Nothing leaves the demo.
-- Six machines have SSH logins now (and Alex's desktop a Windows one), so Run on machines and Files have more to show.
-- A link to one demo page (like the guide's *Try it in the demo*) opens that page without the welcome.
-
-**Fixed**
-- The terminal no longer fails to open in a browser without WebGL2 (some virtual machines and remote desktops). It says it can't draw there instead.
+- **Report a bug:** Settings > About has a Discord card with Join the Discord, Report a bug and Request a feature, plus your version and how HaRM runs, ready to copy.
+- **Guided demo:** the online demo offers a guided tour of 13 pages or free roam, with a What to try list that ticks itself off.
+- Fixed: the terminal opens in browsers without WebGL2 (some virtual machines and remote desktops) instead of failing.
+- **Pretend machines:** in the demo, the terminal, Files, Docker, Proxmox, screens, updates and Discover answer with made-up results, and nothing leaves the demo.
+- **Report on GitHub:** opens the bug form with your version filled in, and GitHub's issue chooser lists Discord first.
+- **Help & guide:** a new Report a bug or get help section says what to include in a report.
+- **More to try in the demo:** six machines have SSH logins (Alex's desktop a Windows one), and a link to one demo page skips the welcome.
 
 ## 0.3.3
 

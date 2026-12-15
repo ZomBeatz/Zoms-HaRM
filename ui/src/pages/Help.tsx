@@ -281,6 +281,15 @@ const HELP: [string, string, () => Kid, { keyboard?: boolean }?][] = [
     ]} />
   </>],
   ['trouble', 'Troubleshooting: can’t connect', () => <TroubleshootingContent />],
+  ['bugs', 'Report a bug or get help', () => <>
+    <p>Bugs and ideas go in <B>#harm-feedback</B> on the ZomBeatz Discord, and questions and chat in <B>#harm-chat</B>. In the server you can also type <C>/bug</C> for a short form. <a className="button sm primary" href="https://discord.gg/7gpsQyM7T7" target="_blank" rel="noopener">Join the Discord</a></p>
+    <L items={[
+      'What you did, what happened, and what you expected.',
+      <>Your HaRM version and how you run it (Docker, Windows or Linux). Both are in <A href="#/settings">Settings &gt; About</A>, with a <B>Copy</B> button.</>,
+      <>A screenshot, and any error message. On Docker, <C>docker logs zoms-harm</C> shows HaRM’s messages.</>,
+    ]} />
+    <p>No Discord? Use <B>Report on GitHub</B> or <B>Email us</B> in Settings &gt; About, or write to <a href="mailto:info@zombeatzmedia.com">info@zombeatzmedia.com</a>.</p>
+  </>],
   ['mobile', 'Phones, tablets and scanning', () => <>
     <p>HaRM works on phones and can be installed as an app (its own icon, no browser bars, long-press shortcuts for Scan, Devices and Tasks). Chrome only allows installing sites it fully trusts, so your phone has to trust HaRM’s certificate once. <Btn label="📱 Show me how" onClick={phoneAppHelp} cls="sm primary" /></p>
     <h4>Scanning labels</h4>

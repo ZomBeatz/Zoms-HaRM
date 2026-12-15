@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Report a bug or get help**
+- **Settings > About > Report a bug or get help**: **Join the Discord**, **Report a bug** and **Request a feature** open the ZomBeatz Discord (bugs and ideas in #harm-feedback, chat in #harm-chat), **Report on GitHub** opens a new issue with your version filled in, and **Email us** starts an email. It shows your HaRM version and how it runs (Docker, Windows or Linux), with **Copy** to paste into a post. Nothing personal is sent.
+- **Help & guide** has a **Report a bug or get help** section that says what to include.
+
 **An easier demo**
 - The demo opens with a choice: **Show me around**, a guided tour of 13 pages (Home, a rack, a device, its drives, a terminal, Files, Run on machines, Status, Docker, the IP map, spare parts and logins), or **Let me explore**.
 - Exploring puts a **What to try** list on Home that ticks itself off as you go. **🧭 Tour** at the top of the online demo starts the tour again.

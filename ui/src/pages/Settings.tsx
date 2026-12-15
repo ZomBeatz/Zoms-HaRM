@@ -194,15 +194,50 @@ function UpdateCheckRow({ app, save }: { app: Row; save: (c: Row) => Promise<voi
   </div>;
 }
 
-/* An email to ZomBeatz Media with the version and device filled in. */
-function sendFeedback() {
+/* Where to report bugs. Public feedback lives on the ZomBeatz Discord (most people have no GitHub
+   account); GitHub and email are there too. Nothing personal goes in: the version, how HaRM runs, the browser's system. */
+const DISCORD = 'https://discord.gg/7gpsQyM7T7';
+function browserSystem() {
   const ua = navigator.userAgent;
-  const system = /Android/.test(ua) ? 'Android' : /iPhone/.test(ua) ? 'iPhone' : deviceWord() === 'tablet' && /Mac|iPad/.test(ua) ? 'iPad'
+  return /Android/.test(ua) ? 'Android' : /iPhone/.test(ua) ? 'iPhone' : deviceWord() === 'tablet' && /Mac|iPad/.test(ua) ? 'iPad'
     : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'an unknown system';
+}
+function bugDetails(runsOn: string) {
+  return `Zom's HaRM ${S.auth?.release || ''}, running on ${runsOn || 'unknown'}, opened in a browser on ${browserSystem()}.`;
+}
+function sendFeedback(runsOn: string) {
   const v = S.auth?.release || '';
-  const body = ['What happened, or what would you like?', '', '', 'Steps, if something went wrong:', '1. ', '', '---',
-    `Zom's HaRM ${v}, a browser on ${system} (this ${deviceWord()}).`].join('\n');
+  const body = ['What happened, or what would you like?', '', '', 'Steps, if something went wrong:', '1. ', '', '---', bugDetails(runsOn)].join('\n');
   location.href = `mailto:info@zombeatzmedia.com?subject=${encodeURIComponent(`Zom's HaRM feedback (${v})`)}&body=${encodeURIComponent(body)}`;
+}
+function githubIssue(runsOn: string) {
+  const body = ['**What did you do?**', '', '', '**What happened, and what did you expect?**', '', '',
+    '**Error message** (on Docker: `docker logs zoms-harm`)', '', '', '---', bugDetails(runsOn)].join('\n');
+  return `https://github.com/ZomBeatz/Zoms-HaRM/issues/new?body=${encodeURIComponent(body)}`;
+}
+
+function HelpCard({ runsOn }: { runsOn: string }) {
+  const out = { target: '_blank', rel: 'noopener' };
+  const details = bugDetails(runsOn);
+  return <Card title="Report a bug or get help" cls="discord-card"><div>
+    <div className="discord-hero">
+      <span className="discord-mark" aria-hidden="true">🗨</span>
+      <div className="discord-pitch"><b>Zom’s HaRM on Discord</b><span className="muted">Report bugs, request features and see what’s planned.</span></div>
+      <a className="button discord-join" href={DISCORD} {...out}>Join the Discord</a>
+    </div>
+    <div className="inline discord-actions">
+      <a className="button" href={DISCORD} {...out}>🐞 Report a bug</a>
+      <a className="button" href={DISCORD} {...out}>💡 Request a feature</a>
+    </div>
+    <p className="muted small">Bugs and ideas go in <b>#harm-feedback</b>, questions and chat in <b>#harm-chat</b>. Type <code>/bug</code> in the server for a short form.</p>
+    <div className="discord-details">
+      <span className="small"><span className="muted">{'Paste this in your post: '}</span><b>{details}</b></span>
+      <Btn label="⎘ Copy" cls="sm" onClick={() => copy(details, 'Copied the details')} />
+    </div>
+    <p className="muted small">{'Also say what you did, what happened and what you expected, and add a screenshot and any error message (on Docker: '}<code>docker logs zoms-harm</code>).</p>
+    <p className="muted small discord-more">{'No Discord? '}<a href={githubIssue(runsOn)} {...out}>Report on GitHub</a>{' · '}
+      <button type="button" className="link-btn" onClick={() => sendFeedback(runsOn)}>Email us</button>{' at info@zombeatzmedia.com'}</p>
+  </div></Card>;
 }
 
 const ENTS = ['devices', 'components', 'racks', 'locations', 'networks', 'interfaces', 'services', 'connections', 'device_slots', 'credentials'];
@@ -429,12 +464,12 @@ export default function Settings() {
             <a href="https://github.com/ZomBeatz/Zoms-HaRM/blob/main/CHANGELOG.md" target="_blank" rel="noopener">What’s new</a></p>
           <UpdateCheckRow app={app} save={saveApp} />
           <div className="inline">
-            <Btn label="💬 Send feedback" onClick={sendFeedback} />
             <a className="button" href="https://docs.zombeatzmedia.com/harm/" target="_blank" rel="noopener">Read the guide</a>
             <a className="button" href="#/setup">🧭 Setup guide</a>
           </div>
         </div>
       </div></Card>
+      <HelpCard runsOn={caps.runs_on || ''} />
     </Group>
     </div>
   </>;

@@ -14,6 +14,7 @@ import secrets
 import shutil
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -3767,6 +3768,16 @@ def _phone_urls(request: Request) -> list[str]:
     return [f"https://{n}{suffix}" for n in names]
 
 
+def _runs_on() -> str:
+    """How this HaRM is run, in the words a bug report asks for (Docker, Windows, Linux...)."""
+    if DEMO:
+        return "the demo"
+    if os.environ.get("HARM_IN_DOCKER") or Path("/.dockerenv").exists():
+        return "Docker"
+    app_ = " (installed app)" if getattr(sys, "frozen", False) else ""
+    return {"nt": "Windows", "darwin": "macOS"}.get(os.name if os.name == "nt" else sys.platform, "Linux") + app_
+
+
 @app.get("/api/meta/capabilities")
 def capabilities(request: Request, _s=Depends(require_session), conn=Depends(get_db)):
     backups = sorted(BACKUP_DIR.glob("harm-*.db"), reverse=True) if BACKUP_DIR.exists() else []
@@ -3775,7 +3786,7 @@ def capabilities(request: Request, _s=Depends(require_session), conn=Depends(get
     return {**_tools(), "ca_cert": (db.DB_PATH.parent / "tls" / "harm-ca.crt").is_file(), "collect_sha256": sha,
             "phone_urls": _phone_urls(request),
             "backups": [{"name": b.name, "size": b.stat().st_size} for b in backups], "backup_dir": str(BACKUP_DIR),
-            "platform": "windows" if os.name == "nt" else "unix",
+            "platform": "windows" if os.name == "nt" else "unix", "runs_on": _runs_on(),
             **{k: v for k, v in monitor.settings(conn).items() if k in ("currency", "start_page", *monitor.NEW_ITEM_DEFAULTS)},
             "ai": monitor.settings(conn)["ai_enabled"], "terminal": monitor.settings(conn)["terminal"]}
 

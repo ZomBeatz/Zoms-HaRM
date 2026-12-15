@@ -31,9 +31,10 @@ export default function Terminal({ q }: { q: URLSearchParams }) {
     const fit = new FitAddon();
     term.loadAddon(fit);
     // Drawn with WebGL: xterm's other renderer adds <style> elements, which HaRM's security policy refuses.
-    let gl = true;
-    try { term.loadAddon(new WebglAddon()); } catch { gl = false; }
+    // Loaded after open(): before it, a browser without WebGL2 throws inside open() instead of here.
     term.open(el);
+    let gl = true;
+    try { const w = new WebglAddon(); w.onContextLoss(() => w.dispose()); term.loadAddon(w); } catch { gl = false; }
     if (!gl) term.writeln('This browser can’t draw the terminal (it needs WebGL).');
     fit.fit();
     term.focus();

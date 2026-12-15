@@ -186,7 +186,7 @@ Don't want AI in HaRM at all? Untick **Settings > AI Assist > Use AI features**:
 
 **Export & Share:** copy devices as text for a person or an AI assistant, download CSV/JSON, or print a spec sheet or sell sheet to PDF.
 
-**Settings:** appearance (match your computer, light or dark), text size and spacing, how dates, times and lengths read, less motion, high contrast, notes order, a sound when something goes offline, a shorter menu, a wall display mode, currency, the page HaRM starts on, a name for this HaRM, where new items start, when it locks, master password, two-factor login, recovery code, phones and tablets, how often to check what's online, AI Assist, backups (and how many to keep), keyboard shortcuts, and About with **Send feedback** and **Check for new versions**. **Find a setting…** at the top filters the page.
+**Settings:** appearance (match your computer, light or dark), text size and spacing, how dates, times and lengths read, less motion, high contrast, notes order, a sound when something goes offline, a shorter menu, a wall display mode, currency, the page HaRM starts on, a name for this HaRM, where new items start, when it locks, master password, two-factor login, recovery code, phones and tablets, how often to check what's online, AI Assist, backups (and how many to keep), keyboard shortcuts, and About with **Report a bug or get help** (Discord, GitHub or email, with your version and how HaRM runs ready to copy) and **Check for new versions**. **Find a setting…** at the top filters the page.
 
 ## Backups and moving to a new PC
 
@@ -235,6 +235,8 @@ HaRM has these steps built in too: **Help & Guide > Troubleshooting**, the **Sho
 | An action says the machine "only speaks an older kind of SSH" | Edit the action and tick **Older SSH**. If it still fails, paste the `-o …` settings from an ssh command that works into **Other SSH settings**. |
 | An action says the machine's key changed | Normal after reinstalling it or replacing its iLO or iDRAC card: choose **Trust the new key and run**. If nothing changed, find out why first. |
 | Lost the password *and* the recovery code | Stored logins can't be recovered; that's what keeps them safe. Everything else is still readable from a backup. |
+
+Still stuck? Tell us in **#harm-feedback** on the [ZomBeatz Discord](https://discord.gg/7gpsQyM7T7) (or type `/bug` there). Say what you did, what happened and what you expected, your HaRM version and how you run it (both in **Settings > About**, with a **Copy** button), and add a screenshot and any error message (on Docker: `docker logs zoms-harm`). No Discord? Use **Report on GitHub** or email [info@zombeatzmedia.com](mailto:info@zombeatzmedia.com).
 
 ## Security
 

@@ -853,6 +853,19 @@ table.keys td:first-child { white-space: nowrap; width: 1%; }
 kbd { font-family: var(--mono); font-size: 12px; padding: 1px 6px; margin-right: 4px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--panel-2); color: var(--text); }
 .about-row { display: flex; gap: 14px; align-items: flex-start; }
 .about-row p { margin: 0 0 6px; }
+/* Settings > About: the Discord card. #5865F2 is Discord's own color, used only here. */
+.discord-card { --discord: #5865F2; border-top: 3px solid var(--discord); }
+.discord-hero { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px; margin-bottom: 12px;
+  border-radius: var(--radius-sm); background: color-mix(in srgb, var(--discord) 10%, transparent); }
+.discord-mark { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: var(--radius-sm); background: var(--discord); color: #fff; }
+.discord-mark svg { width: 22px; height: 22px; }
+.discord-pitch { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; }
+.button.discord-join { background: var(--discord); border-color: var(--discord); color: #fff; font-weight: 600; }
+.button.discord-join:hover { filter: brightness(1.08); }
+.discord-actions { margin-bottom: 8px; }
+.discord-details { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between;
+  padding: 8px 10px; margin: 8px 0; border: 1px dashed var(--line); border-radius: var(--radius-sm); }
+.discord-more { margin-bottom: 0; }
 
 /* ---------- folded sidebar ([ key): icons only, on computers */
 @media (min-width: 701px) {

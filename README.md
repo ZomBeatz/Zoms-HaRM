@@ -22,6 +22,7 @@
   <a href="https://zombeatzmedia.com/harm/"><img alt="Website: zombeatzmedia.com" src="https://img.shields.io/badge/Website-zombeatzmedia.com-ec6a3f?style=for-the-badge&logo=googlechrome&logoColor=white"></a>
   <a href="https://docs.zombeatzmedia.com/harm/"><img alt="Read the guide" src="https://img.shields.io/badge/Read_the-Guide-5b6375?style=for-the-badge&logo=readthedocs&logoColor=white"></a>
   <a href="https://zombeatz.github.io/Zoms-HaRM/"><img alt="Try the online demo" src="https://img.shields.io/badge/Try_it-Online_demo-22c55e?style=for-the-badge&logo=googlechrome&logoColor=white"></a>
+  <a href="https://discord.gg/7gpsQyM7T7"><img alt="Discord" src="https://img.shields.io/discord/1582280083597426752?label=Discord&logo=discord&logoColor=white&color=5865F2&style=for-the-badge"></a>
   <a href="#running-on-a-server"><img alt="Server with Docker" src="https://img.shields.io/badge/Server-Docker-ec6a3f?style=for-the-badge&logo=docker&logoColor=white"></a>
 </p>
 
@@ -175,7 +176,7 @@ It holds the database, its daily backups and HaRM's certificates. **Settings > D
 <details>
 <summary><b>Something isn't working</b></summary>
 
-See [Troubleshooting](https://docs.zombeatzmedia.com/harm/troubleshooting), or email [info@zombeatzmedia.com](mailto:info@zombeatzmedia.com).
+See [Troubleshooting](https://docs.zombeatzmedia.com/harm/troubleshooting), or tell us in **#harm-feedback** on the [ZomBeatz Discord](https://discord.gg/7gpsQyM7T7) (in HaRM: Settings > About > Report a bug). No Discord? [Open an issue](https://github.com/ZomBeatz/Zoms-HaRM/issues/new) or email [info@zombeatzmedia.com](mailto:info@zombeatzmedia.com).
 </details>
 
 ## For developers
@@ -310,4 +311,4 @@ To report a security problem privately, see [SECURITY.md](SECURITY.md).
 
 ## Contact
 
-Made by **ZomBeatz Media** · [info@zombeatzmedia.com](mailto:info@zombeatzmedia.com)
+Made by **ZomBeatz Media** · Bugs and ideas: **#harm-feedback** on the [ZomBeatz Discord](https://discord.gg/7gpsQyM7T7) · [info@zombeatzmedia.com](mailto:info@zombeatzmedia.com)

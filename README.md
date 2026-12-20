@@ -170,7 +170,7 @@ In your own data folder, never next to the app, so updating or reinstalling can'
 - **Linux:** `~/.local/share/com.zombeatz.zoms-harm`
 - **Server or a copy run from source:** the `data` folder next to HaRM.
 
-It holds the database, its daily backups and HaRM's certificates. **Settings > Data & backups** downloads a copy. Details: [Backups and updates](https://docs.zombeatzmedia.com/harm/backups-and-updates).
+It holds the database, its daily backups and HaRM's certificates. **Settings > Data & backups** downloads a copy. Details: [Data and backups](https://docs.zombeatzmedia.com/harm/data-and-backups) (on a server: [Server backups](https://docs.zombeatzmedia.com/harm/server-backups)).
 </details>
 
 <details>

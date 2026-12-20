@@ -236,7 +236,7 @@ HaRM has these steps built in too: **Help & Guide > Troubleshooting**, the **Sho
 | An action says the machine's key changed | Normal after reinstalling it or replacing its iLO or iDRAC card: choose **Trust the new key and run**. If nothing changed, find out why first. |
 | Lost the password *and* the recovery code | Stored logins can't be recovered; that's what keeps them safe. Everything else is still readable from a backup. |
 
-Still stuck? Tell us in **#harm-feedback** on the [ZomBeatz Discord](https://discord.gg/7gpsQyM7T7) (or type `/bug` there). Say what you did, what happened and what you expected, your HaRM version and how you run it (both in **Settings > About**, with a **Copy** button), and add a screenshot and any error message (on Docker: `docker logs zoms-harm`). No Discord? Use **Report on GitHub** or email [info@zombeatzmedia.com](mailto:info@zombeatzmedia.com).
+Still stuck? Tell us in **#harm-feedback** on the [ZomBeatz Discord](https://discord.zombeatzmedia.com) (or type `/bug` there). Say what you did, what happened and what you expected, your HaRM version and how you run it (both in **Settings > About**, with a **Copy** button), and add a screenshot and any error message (on Docker: `docker logs zoms-harm`). No Discord? Use **Report on GitHub** or email [info@zombeatzmedia.com](mailto:info@zombeatzmedia.com).
 
 ## Security
 

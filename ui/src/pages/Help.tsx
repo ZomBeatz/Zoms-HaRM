@@ -282,7 +282,7 @@ const HELP: [string, string, () => Kid, { keyboard?: boolean }?][] = [
   </>],
   ['trouble', 'Troubleshooting: can’t connect', () => <TroubleshootingContent />],
   ['bugs', 'Report a bug or get help', () => <>
-    <p>Bugs and ideas go in <B>#harm-feedback</B> on the ZomBeatz Discord, and questions and chat in <B>#harm-chat</B>. In the server you can also type <C>/bug</C> for a short form. <a className="button sm primary" href="https://discord.gg/7gpsQyM7T7" target="_blank" rel="noopener">Join the Discord</a></p>
+    <p>Bugs and ideas go in <B>#harm-feedback</B> on the ZomBeatz Discord, and questions and chat in <B>#harm-chat</B>. In the server you can also type <C>/bug</C> for a short form. <a className="button sm primary" href="https://discord.zombeatzmedia.com" target="_blank" rel="noopener">Join the Discord</a></p>
     <L items={[
       'What you did, what happened, and what you expected.',
       <>Your HaRM version and how you run it (Docker, Windows or Linux). Both are in <A href="#/settings">Settings &gt; About</A>, with a <B>Copy</B> button.</>,

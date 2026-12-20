@@ -196,7 +196,7 @@ function UpdateCheckRow({ app, save }: { app: Row; save: (c: Row) => Promise<voi
 
 /* Where to report bugs. Public feedback lives on the ZomBeatz Discord (most people have no GitHub
    account); GitHub and email are there too. Nothing personal goes in: the version, how HaRM runs, the browser's system. */
-const DISCORD = 'https://discord.gg/7gpsQyM7T7';
+const DISCORD = 'https://discord.zombeatzmedia.com';
 function browserSystem() {
   const ua = navigator.userAgent;
   return /Android/.test(ua) ? 'Android' : /iPhone/.test(ua) ? 'iPhone' : deviceWord() === 'tablet' && /Mac|iPad/.test(ua) ? 'iPad'

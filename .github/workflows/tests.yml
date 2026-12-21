@@ -1,5 +1,5 @@
 # Runs HaRM's tests on every push and pull request, so a problem shows up the day it's made
-# (not only when building installers).
+# (not only when building installers). Building a release runs them too.
 name: Tests
 
 on:
@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths-ignore: ["**.md", "docs/**", "branding/**"]
   pull_request:
+  workflow_call:  # build.yml runs these before it builds a release
   workflow_dispatch:
 
 jobs:

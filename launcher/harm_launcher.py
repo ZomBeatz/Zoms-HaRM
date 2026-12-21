@@ -150,15 +150,22 @@ set_theme(True)
 
 # ---------------------------------------------------------------- self-update
 
-_LOADED_MTIME = 0.0 if FROZEN else Path(__file__).stat().st_mtime
+def _code_mtime() -> float:
+    """When this panel's program last changed: the .AppImage (Update now swaps it), or this file in a source copy."""
+    try:
+        if FROZEN:
+            return Path(os.environ["APPIMAGE"]).stat().st_mtime if os.environ.get("APPIMAGE") else 0.0
+        return Path(__file__).stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+_LOADED_MTIME = _code_mtime()
 
 
 def code_changed() -> bool:
-    """True when this file was updated after the panel started (so it can offer to reload)."""
-    try:
-        return not FROZEN and Path(__file__).stat().st_mtime > _LOADED_MTIME + 1
-    except OSError:
-        return False
+    """True when the program was updated after the panel started (so it can offer to reload)."""
+    return _LOADED_MTIME > 0 and _code_mtime() > _LOADED_MTIME + 1
 
 
 def uptime(seconds: float) -> str:
@@ -828,7 +835,12 @@ class Panel(QWidget):
         """Restart the control panel itself on its new code. The server is a separate process and keeps running."""
         if self.tray:
             self.tray.hide()
-        os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve()), *([] if self.isVisible() else ["--background"])])
+        background = [] if self.isVisible() else ["--background"]
+        if FROZEN:  # the AppImage was replaced by Update now
+            from harm import updater
+            os.chdir("/")
+            os.execve(app_program(), [app_program(), *background], updater.clean_env())
+        os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve()), *background])
 
     def show_panel(self):
         self.show()

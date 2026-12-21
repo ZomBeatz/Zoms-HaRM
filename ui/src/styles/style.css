@@ -584,8 +584,8 @@ html.modal-open, body.modal-open { overflow: hidden; overscroll-behavior: none; 
 .u-dev.st-muted, .u-dev.st-info { filter: saturate(.55) brightness(.85); }
 
 .skip-link { position: fixed; left: 12px; top: calc(8px + var(--top-offset)); z-index: 100; padding: 8px 14px; border-radius: var(--radius-sm);
-  background: var(--accent); color: var(--accent-ink); font-weight: 600; transform: translateY(-200%); }
-.skip-link:focus { transform: none; }
+  background: var(--accent); color: var(--accent-ink); font-weight: 600; clip-path: inset(100%); }  /* clipped, so no strip shows above the demo's banner */
+.skip-link:focus { clip-path: none; }
 #view:focus { outline: none; }
 /* A link inside grey text is underlined, so it isn't told apart by colour alone. */
 .muted a, .small a, .muted .link-btn { text-decoration: underline; text-underline-offset: 2px; }
@@ -1077,6 +1077,7 @@ body.wall .wall-exit:hover { opacity: 1; }
 .files-compare-path input { width: 100%; }
 .files-name { overflow-wrap: anywhere; }
 .files-ups progress { width: 140px; vertical-align: middle; }
+.update-progress { width: 100%; }
 .files-shell { border-top: 1px solid var(--line); padding-top: 8px; }
 .files-shell form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .files-shell form input { flex: 1 1 260px; min-width: 0; }

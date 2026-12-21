@@ -7,6 +7,7 @@ import { CertText } from '../lib/status';
 import { NoteItem } from '../lib/notes';
 import { Pending, useLoad } from '../app/router';
 import { WhatToTry } from '../app/tour';
+import { UpdateButton } from '../dialogs/update';
 
 // Favorite services, loaded with the Services page's code (only when there are any).
 const FavoriteServices = lazy(() => import('./Services').then(m => ({ default: m.FavoriteServices })));
@@ -74,7 +75,8 @@ export default function Dashboard() {
     <PageHead title="Home" sub={isEmpty ? 'Let’s get your hardware in here.' : 'What needs you, and what you’ve got.'}>
       {isEmpty ? <a className="button primary" href="#/setup">🧭 Setup guide</a> : null}
     </PageHead>
-    {showUpd ? <div className="banner"><span>{`Zom’s HaRM ${upd.latest} is out.`}</span><a className="button sm primary" href={upd.url} target="_blank" rel="noopener">What’s new ↗</a>
+    {showUpd ? <div className="banner"><span>{`Zom’s HaRM ${upd.latest} is out.`}</span><UpdateButton u={upd} />
+      <a className="button sm" href={upd.url} target="_blank" rel="noopener">What’s new ↗</a>
       <button type="button" className="icon-btn banner-x" aria-label="Hide" onClick={() => { prefSet('harm-update-hidden', upd.latest); setHideUpd(true); }}>✕</button></div> : null}
     {isEmpty ? <div className="card onboarding">
       <h3>Getting started</h3>

@@ -32,6 +32,8 @@
 
 ## Quick start
 
+**Just want to look around?** Try the [online demo](https://zombeatz.github.io/Zoms-HaRM/) in your browser, with a made-up home lab. Nothing to install, and your changes only stay in your own browser. The first visit downloads about 12 MB.
+
 1. **Download** the file for your computer from the [latest release](https://github.com/ZomBeatz/Zoms-HaRM/releases/latest) (under **Assets** at the bottom), and open it:
 
    | Your computer | File to download | Then |
@@ -140,7 +142,7 @@ Both set up HTTPS by themselves and keep everything in a `data` folder. Details:
 <details>
 <summary><b>Does it send my data anywhere?</b></summary>
 
-No. It runs on your own computer. Only optional things reach the internet: AI Assist with an online service (just the photos you add), and the parts library download.
+No. It runs on your own computer. Only optional things reach the internet: AI Assist with an online service (just the photos you add), the parts library download, and the check for new versions.
 </details>
 
 <details>

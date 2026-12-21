@@ -23,9 +23,25 @@ def _stdio() -> None:
         sys.stderr = sys.stderr or out
 
 
+def _certificates() -> None:
+    """The Linux files are built on Ubuntu, whose list of trusted certificates sits where Fedora, openSUSE and
+    Arch don't have one. Point at this system's own list, so HTTPS (like the new-version check) works there."""
+    import os
+    import ssl
+
+    paths = ssl.get_default_verify_paths()
+    if os.name == "nt" or paths.cafile or (paths.capath and os.listdir(paths.capath)):
+        return
+    for f in ("/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem"):
+        if os.path.isfile(f):
+            os.environ["SSL_CERT_FILE"] = f
+            return
+
+
 def main() -> int:
     args = sys.argv[1:]
     _stdio()
+    _certificates()
     if args[:1] == ["--server"]:
         import uvicorn.main
 

@@ -6,7 +6,7 @@ To look around first, the **[live demo](https://zombeatz.github.io/Zoms-HaRM/)**
 
 The full guide, with pictures and a page for every feature, is online at https://docs.zombeatzmedia.com/harm/. This copy covers the essentials for offline use.
 
-**Contents:** [Install on Windows](#install-on-windows) · [Install on Linux](#install-on-linux) · [Run on a server (Docker / service)](#run-on-a-server-docker-or-linux-service) · [First start](#first-start) · [Connect your phone](#connect-your-phone) · [Everyday use](#everyday-use) · [Backups and moving to a new PC](#backups-and-moving-to-a-new-pc) · [Updating](#updating) · [Uninstalling](#uninstalling) · [Troubleshooting](#troubleshooting) · [Security](#security)
+**Contents:** [Install on Windows](#install-on-windows) · [Install on Linux](#install-on-linux) · [Updating](#updating) · [Run on a server (Docker / service)](#run-on-a-server-docker-or-linux-service) · [First start](#first-start) · [Connect your phone](#connect-your-phone) · [Everyday use](#everyday-use) · [Backups and moving to a new PC](#backups-and-moving-to-a-new-pc) · [Updating](#updating) · [Uninstalling](#uninstalling) · [Troubleshooting](#troubleshooting) · [Security](#security)
 
 ---
 
@@ -19,6 +19,8 @@ You need Windows 10 or 11 (64-bit) and about 400 MB of disk space. No administra
 3. Click **Install**, then **Finish** with **Run Zom's HaRM** ticked.
 
 HaRM is now in the Start Menu, and in **Settings > Apps** like any other app.
+
+**Updating:** press **Update now** in HaRM (see [Updating](#updating)), or open the newer setup file.
 
 ## Install on Linux
 
@@ -33,6 +35,15 @@ Download the file for your system from the [latest release](https://github.com/Z
 **Zom's HaRM** is then in your app menu. Optional extras: `tesseract` (reads printed text on labels), `zbar` (barcode reading on the server) and `qrencode`. Install them with your package manager if you want them; HaRM says where they help.
 
 **Running HaRM from its source code instead** (developers, or a headless machine): extract the source archive and run `./install.sh` (Linux) or **Install HaRM.cmd** (Windows). Those keep data in the `data` folder next to the code.
+
+## Updating
+
+Tick **Settings > About > Check for new versions**. When a newer version is out, **Home** and **Settings > About** show **Update now**:
+
+- **Windows and the AppImage:** HaRM downloads the new version from GitHub, checks it against the release's checksums, installs it and starts again. It's away for about a minute, then you unlock it as usual. If anything goes wrong it says so and keeps the version you have.
+- **.deb, .rpm and Docker:** it shows the one command to run, with a **Copy** button.
+
+Your data is kept. Before Update now installs anything, HaRM saves its database as `before-update.db` in the `backups` folder. The AppImage keeps its file name, so shortcuts still work.
 
 ## Run on a server (Docker or Linux service)
 
@@ -51,7 +62,7 @@ Want HaRM always on, on a home server, NAS or mini PC? There are two ways. Both 
 
 - **Data** (database, certificates, daily backups) is in `./data` next to the compose file.
 - **Changing the address** later: edit `HARM_CERT_NAMES` and run `docker compose up -d`. The certificate is re-issued, and phones keep trusting it.
-- **Updating:** `docker compose pull && docker compose up -d`. Your `data` folder is kept.
+- **Updating:** `docker compose pull && docker compose up -d`. Your `data` folder is kept. `latest` is always the newest published release; pin a version with `:0.3.6`, or use `:edge` for code that isn't released yet.
 - **🌐 Web page through SSH** uses ports 8078 to 8087: the `docker-compose.yml` publishes them. With an older one, add `- "8078-8087:8078-8087"` under `ports:`.
 - **Network discovery** (scan / MAC addresses) needs host networking. In `docker-compose.yml`, remove `ports:` and uncomment `network_mode: host`. The UniFi, Proxmox and router-list imports work either way.
 - **Behind your own reverse proxy** (Caddy, Traefik, Nginx Proxy Manager)? Set `HARM_TLS: "0"` and let the proxy handle HTTPS.

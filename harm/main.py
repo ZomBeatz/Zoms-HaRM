@@ -29,7 +29,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 
-from . import __version__, ai, aiproviders, alerts, certs, collect, crypto, db, demosim, discover, docker, files, machine, monitor, netwatch, pcbuild, power, proxmox, remote, screens, sshkey, terminal, tunnels, units, upkeep, vaultio, vnc
+from . import __version__, ai, aiproviders, alerts, certs, collect, crypto, db, demosim, discover, docker, files, machine, monitor, netwatch, pcbuild, power, proxmox, remote, screens, sshkey, terminal, tunnels, units, updater, upkeep, vaultio, vnc
 from .models import ENTITIES, ENUMS, iface_order
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -160,6 +160,7 @@ def _housekeeping(stop: threading.Event, backups: bool) -> None:
 async def lifespan(_app):
     db.init()
     sshkey.sweep()
+    updater.sweep()
     conn = db.connect()
     try:
         _load_limits(conn)
@@ -4967,6 +4968,12 @@ def _version_tuple(v: str) -> tuple:
     return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
 
 
+def _is_newer(latest: str) -> bool:
+    """Newer than this copy. 0.4.0 is newer than its own betas (0.4.0-beta.1)."""
+    a, b = _version_tuple(latest), _version_tuple(__version__)
+    return bool(a) and (a > b or (a == b and "-" in __version__ and "-" not in latest))
+
+
 def _latest_release() -> dict:
     """The newest published release on GitHub, asked at most twice a day."""
     if _update_cache.get("at", 0) > time.time() - 12 * 3600:
@@ -4992,8 +4999,38 @@ async def update_check(_s=Depends(require_session), conn=Depends(get_db)):
         rel = await asyncio.to_thread(_latest_release)
     except Exception:
         return {"enabled": True, "current": __version__, "error": "Couldn't reach GitHub to check"}
-    newer = bool(rel["latest"]) and _version_tuple(rel["latest"]) > _version_tuple(__version__)
-    return {"enabled": True, "current": __version__, **rel, "newer": newer}
+    newer = _is_newer(rel["latest"])
+    return {"enabled": True, "current": __version__, **rel, "newer": newer, "how": updater.how(rel["latest"]) if newer else None}
+
+
+@app.get("/api/update")
+def update_state(_s=Depends(require_session)):
+    """How the update that's running is going (see updater.py)."""
+    return updater.state()
+
+
+@app.post("/api/update")
+async def update_now(request: Request, _s=Depends(require_session), conn=Depends(get_db)):
+    """Update now: install the newest release and start again on it. Only ever a newer, published version."""
+    if DEMO:
+        raise HTTPException(400, "The demo always runs the newest version")
+    try:
+        rel = await asyncio.to_thread(_latest_release)
+    except Exception:
+        raise HTTPException(502, "Couldn't reach GitHub to check")
+    if not _is_newer(rel["latest"]):
+        raise HTTPException(400, "You have the newest version")
+
+    def close_connections():
+        tunnels.close_all()
+        files.close_all()
+    try:
+        updater.start(rel["latest"], close_connections)
+    except updater.UpdateError as e:
+        raise HTTPException(400, str(e))
+    audit(conn, request, "update", None, None, f"{__version__} to {rel['latest']}")
+    conn.commit()
+    return updater.state()
 
 
 @app.get("/api/{entity}")

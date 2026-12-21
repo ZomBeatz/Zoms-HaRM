@@ -1,14 +1,16 @@
 # Builds the HaRM server's Docker image on GitHub's machines and publishes it as
 # ghcr.io/zombeatz/zoms-harm, for PCs and servers (amd64) and Raspberry Pis (arm64).
-# Runs on every push to main that changes the app, on version tags like v0.3.2, and from the Actions tab.
-# docker-compose.yml uses this image, so a server only needs that file and `docker compose up -d`.
+#   edge      the newest code on main, not released yet: built on every push that changes the app
+#   0.3.2     a release: built by build.yml for its version tag
+#   latest    the newest published release: after-release.yml moves it when a release is published
+# docker-compose.yml uses "latest", so `docker compose pull` only ever brings in a published release.
 name: Server image
 
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     branches: [main]
-    tags: ["v*"]
     paths: ["harm/**", "docker/**", "Dockerfile", "requirements.txt", ".github/workflows/docker.yml"]
 
 jobs:
@@ -30,8 +32,9 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository_owner }}/zoms-harm
+          flavor: latest=false
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=edge,enable={{is_default_branch}}
             type=semver,pattern={{version}}
             type=sha,format=short
       - uses: docker/build-push-action@v6

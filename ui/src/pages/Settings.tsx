@@ -15,6 +15,7 @@ import { showRecoveryCode } from '../app/Auth';
 import { lockNow } from '../app/session';
 import { MODES, THEMES, applyTheme, themePrefs, themeUnlocked } from '../app/theme';
 import { Pending, useLoad } from '../app/router';
+import { UpdateButton } from '../dialogs/update';
 import { ShortcutsList } from './Help';
 import { NAV_GROUPS } from '../app/Shell';
 import { locDescendants, locPath } from '../lib/lookups';
@@ -188,7 +189,7 @@ function UpdateCheckRow({ app, save }: { app: Row; save: (c: Row) => Promise<voi
     if (!app.update_check) return;
     GET('/update-check').then(u => {
       if (u.error) setOut(u.error + '.');
-      else if (u.newer) setOut(<><b>{`Version ${u.latest} is out. `}</b><a href={u.url} target="_blank" rel="noopener">What’s new and download ↗</a></>);
+      else if (u.newer) setOut(<><b>{`Version ${u.latest} is out. `}</b><a href={u.url} target="_blank" rel="noopener">What’s new and download ↗</a> <UpdateButton u={u} /></>);
       else if (u.latest) setOut('You have the newest version.');
     }).catch(() => { /* offline: say nothing */ });
   }, [app.update_check]);

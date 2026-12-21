@@ -46,6 +46,8 @@ Name: "{userdesktop}\Zom's HaRM"; Filename: "{app}\zoms-harm.exe"; Tasks: deskto
 
 [Run]
 Filename: "{app}\zoms-harm.exe"; Description: "Run Zom's HaRM"; Flags: nowait postinstall skipifsilent
+; A quiet install (Update now in HaRM, or winget upgrade) starts HaRM again if it was running before.
+Filename: "{app}\zoms-harm.exe"; Parameters: "--background"; Flags: nowait; Check: StartAgain
 
 [UninstallRun]
 ; Stop the HaRM server and control panel before their files are removed.
@@ -58,6 +60,24 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 [Code]
 var
   RemoveData: Boolean;
+  WasRunning: Boolean;
+
+{ Close HaRM's control panel and server before their files are replaced. No /T: Update now starts this
+  setup from the server, so it counts as the server's child and /T would stop the setup too. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  Result := '';
+  WasRunning := Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM zoms-harm.exe', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+  if WasRunning then
+    Sleep(1000);
+end;
+
+function StartAgain: Boolean;
+begin
+  Result := WizardSilent and WasRunning;
+end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var

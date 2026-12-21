@@ -1,0 +1,72 @@
+# Once a release is published: point the server image's "latest" tag at it, and open winget's pull request.
+# Runs from build.yml, which publishes releases by itself, or when a person presses Publish on a held one.
+# Pre-releases don't come here.
+name: After a release
+
+on:
+  release:
+    types: [released]
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      WINGET_TOKEN:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The published release's tag, like v0.3.6"
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.event.release.tag_name }}
+
+jobs:
+  latest:
+    name: Server image "latest"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Point latest at this version (if it's the newest release)
+        run: |
+          newest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          if [ "$newest" != "$TAG" ]; then
+            echo "The newest release is $newest, not $TAG: latest stays as it is."; exit 0
+          fi
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zoms-harm"
+          docker buildx imagetools create -t "$image:latest" "$image:${TAG#v}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Needs the WINGET_TOKEN secret and one HaRM version already accepted by winget (see packaging/winget/README.md).
+  # Without the secret this does nothing.
+  winget:
+    name: winget pull request
+    runs-on: ubuntu-latest
+    steps:
+      - id: ready
+        run: |
+          if [ -n "$TOKEN" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "No WINGET_TOKEN secret yet, so winget is skipped."; fi
+        env:
+          TOKEN: ${{ secrets.WINGET_TOKEN }}
+      # Pinned to a commit (v2 on 2026-12-21), because it's given a token.
+      - if: steps.ready.outputs.yes == 'true'
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54
+        with:
+          identifier: ZomBeatz.ZomsHaRM
+          release-tag: ${{ env.TAG }}
+          installers-regex: '_x64-setup\.exe$'
+          token: ${{ secrets.WINGET_TOKEN }}

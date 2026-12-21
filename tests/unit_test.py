@@ -23,7 +23,7 @@ TMP = tempfile.mkdtemp(prefix="harm-unit-")
 os.environ.update(HARM_DB=os.path.join(TMP, "harm.db"), HARM_AUTO_BACKUP="0", HARM_MONITOR="0")
 sys.path.insert(0, str(ROOT))
 
-from harm import alerts, db, discover, docker, main, monitor, netwatch, power  # noqa: E402
+from harm import alerts, db, discover, docker, main, monitor, netwatch, power, updater  # noqa: E402
 
 db.init()
 results = []
@@ -785,6 +785,140 @@ def demo_machines():
     assert found and all(h["ip"].startswith("192.168.10.") for h in found)
     from harm import ai
     assert ai.parse(demosim.ai_reply({}, None, "", [])["text"])["items"]
+
+
+def _update_fixture(version, script, sums=None):
+    """A stand-in for GitHub's release files. Returns what was asked for."""
+    import hashlib
+    import io
+    name = updater.file_name("appimage", version)
+    body = script.encode()
+    sums = sums or f"{hashlib.sha256(body).hexdigest()}  {name}\n"
+    asked = []
+
+    class Reply(io.BytesIO):
+        headers = {"Content-Length": str(len(body))}
+
+    def fake_open(url):
+        asked.append(url)
+        return Reply(sums.encode() if url.endswith("SHA256SUMS.txt") else body)
+    return asked, fake_open
+
+
+@test
+def update_now():
+    """Update now: checks the file, tries it, swaps the AppImage in one step, and keeps the old one if anything's wrong"""
+    import stat
+    folder = Path(TMP) / "apps"
+    folder.mkdir()
+    old = folder / "HaRM.AppImage"
+    restarted, real = [], (updater._open, os.execve, updater.kind, sys.argv, os.getcwd())
+    ran = lambda: restarted.append("closed")  # noqa: E731
+
+    def run(version, script, sums=None):
+        old.write_text("#!/bin/sh\necho old\n")
+        old.chmod(0o755)
+        restarted.clear()
+        updater._state = {"step": "idle"}
+        asked, updater._open = _update_fixture(version, script, sums)
+        updater.start(version, ran)
+        end = time.time() + 15
+        while updater.state()["step"] not in ("failed", "restarting") and time.time() < end:
+            time.sleep(0.02)
+        if updater.state()["step"] == "restarting":
+            while len(restarted) < 2 and time.time() < end:
+                time.sleep(0.02)
+        assert not [f for f in folder.iterdir() if f.name.startswith(".zoms-harm-")], "left a part file behind"
+        return updater.state(), asked
+    try:
+        os.environ["APPIMAGE"] = str(old)
+        updater.kind = lambda: "appimage"
+        os.execve = lambda path, args, env: restarted.append((str(path), args, env))
+        sys.argv = ["uvicorn", "harm.main:app", "--port", "8077"]
+        s, asked = run("9.9.9", "#!/bin/sh\necho 9.9.9\n")
+        assert s["step"] == "restarting", s
+        assert "9.9.9" in old.read_text() and old.stat().st_mode & stat.S_IXUSR
+        assert restarted[0] == "closed" and restarted[1][1] == [str(old), "--server", "harm.main:app", "--port", "8077"], restarted
+        assert "APPIMAGE" not in restarted[1][2]
+        assert all(u.startswith("https://github.com/ZomBeatz/Zoms-HaRM/releases/download/v9.9.9/") for u in asked), asked
+        assert (db.DB_PATH.parent / "backups" / "before-update.db").stat().st_mode & 0o077 == 0
+        name = updater.file_name("appimage", "9.9.9")
+        for script, sums, says in (("#!/bin/sh\necho 9.9.9\n", "0" * 64 + f"  {name}\n", "checksum"),
+                                   ("#!/bin/sh\necho 9.9.9\n", "0" * 64 + "  other.exe\n", "no checksum"),
+                                   ("#!/bin/sh\necho 1.0.0\n", None, "didn't start"),
+                                   ("#!/bin/sh\nexit 1\n", None, "didn't start")):
+            s, _ = run("9.9.9", script, sums)
+            assert s["step"] == "failed" and says in s["error"], s
+            assert "old" in old.read_text() and not restarted
+    finally:
+        updater._open, os.execve, updater.kind, sys.argv = real[:4]
+        os.chdir(real[4])
+        os.environ.pop("APPIMAGE", None)
+        updater._state = {"step": "idle"}
+
+
+@test
+def update_ways():
+    """Each kind of install gets a button or its one command, and nothing odd gets into the command"""
+    real = updater.kind
+    try:
+        for k, can, has in (("windows", True, None), ("appimage", True, None), ("docker", False, "docker compose pull"),
+                            ("deb", False, "zoms-harm_1.2.3_amd64.deb"), ("rpm", False, "zoms-harm-1.2.3-1.x86_64.rpm"), ("source", False, None)):
+            updater.kind = lambda k=k: k
+            h = updater.how("1.2.3")
+            assert h["can"] is can and (has in h["command"] if has else h["command"] is None), h
+        updater.kind = lambda: "deb"
+        assert updater.how("1.2.3; rm -rf ~")["command"] is None
+        updater.kind = lambda: "windows"
+        assert updater.how("1.2.3/../x")["can"] is False
+        for k in ("docker", "source"):
+            updater.kind = lambda k=k: k
+            try:
+                updater.start("9.9.9")
+                raise AssertionError("started")
+            except updater.UpdateError:
+                pass
+    finally:
+        updater.kind = real
+
+
+@test
+def update_newer():
+    """New versions: newer numbers count, the same or older don't, and a beta is offered its finished version"""
+    real = main.__version__
+    try:
+        for have, latest, want in (("0.3.6", "0.3.7", True), ("0.3.6", "0.3.10", True), ("0.3.6", "0.3.6", False), ("0.4.0", "0.3.9", False),
+                                   ("0.4.0-beta.1", "0.4.0", True), ("0.4.0-beta.1", "0.3.9", False), ("0.3.6", "", False)):
+            main.__version__ = have
+            assert main._is_newer(latest) is want, (have, latest)
+    finally:
+        main.__version__ = real
+
+
+@test
+def update_hosts():
+    """An update is only fetched from GitHub over HTTPS, also after a redirect"""
+    import io
+    real = urllib.request.urlopen
+
+    class R(io.BytesIO):
+        def __init__(self, at):
+            super().__init__(b"x")
+            self.at = at
+
+        def geturl(self):
+            return self.at
+    try:
+        for at, ok in (("https://release-assets.githubusercontent.com/a", True), ("https://github.com/a", True), ("http://github.com/a", False),
+                       ("https://github.com.evil.example/a", False), ("https://evilgithubusercontent.com/a", False)):
+            urllib.request.urlopen = lambda *a, at=at, **k: R(at)
+            try:
+                updater._open("https://github.com/x")
+                assert ok, at
+            except updater.UpdateError:
+                assert not ok, at
+    finally:
+        urllib.request.urlopen = real
 
 
 failed = [r for r in results if r]

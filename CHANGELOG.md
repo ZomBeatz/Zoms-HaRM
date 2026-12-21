@@ -8,6 +8,7 @@
 - **Failing drives show in the bay map:** the bay turns red with ⚠ Failing, and screen readers hear it too.
 - **Keyboard:** a Skip to content link comes first, Tab stays inside an open dialog, and focus goes back where it was when it closes.
 - **The demo:** its banner no longer covers Search and + New, and What to try ticks an item only when you do it, not when the tour opens its page.
+- Discord links use discord.zombeatzmedia.com, which opens the same ZomBeatz Discord.
 - On a phone, device tabs fade at the edge when there are more, and the open tab scrolls into view.
 - Rack views keep the device name and cut the model first.
 - The first-run and recovery forms have Show password, and "Passwords do not match" goes away as you type.

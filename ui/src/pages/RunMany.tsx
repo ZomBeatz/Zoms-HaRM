@@ -128,7 +128,7 @@ export default function RunMany({ q }: { q: URLSearchParams }) {
       </div>
       {withRes.length ? <>
         <h3 className="run-head">{busy ? <><Spinner />{` Running on ${withRes.length - done.length} of ${withRes.length}…`}</> : `${good} of ${done.length} worked`}
-          {ran ? <span className="mono small muted">{`  ${ran.split('\n')[0]}`}</span> : null}</h3>
+          {ran ? <span className="mono small muted run-cmd" title={ran}>{`  ${ran.split('\n').filter(Boolean).join(' ; ')}`}</span> : null}</h3>
         <div className="run-results">{withRes.map(x => {
           const r = res[x.device_id];
           return <div key={x.device_id} className={`card run-result ${r === 'busy' ? '' : r.ok ? 'ok' : 'bad'}`}>

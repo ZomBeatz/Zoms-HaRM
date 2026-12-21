@@ -108,9 +108,10 @@ function SlotGrid({ sl, compsById, onEmpty, onFilled }: { sl: Row; compsById: Re
         if (!c) return <button key={i} type="button" className="bay empty" title={`${sl.drive_bay ? 'Bay' : 'Slot'} ${n}: empty, tap to add`} onClick={() => onEmpty(n)}>
           <span className="bay-n">{n}</span><span className="bay-cap">+</span></button>;
         const kind = /hdd/i.test(c.category) ? 'HDD' : /nvme/i.test(c.category) ? 'NVMe' : /ssd/i.test(c.category) ? 'SSD' : (c.interface || c.category || '').split(' ')[0];
-        return <button key={i} type="button" className={`bay filled st-${badgeClass(c.status)}`} onClick={() => onFilled(c, n)}
-          title={[`${sl.drive_bay ? 'Bay' : 'Slot'} ${n}`, c.capacity, c.category, nz(c.manufacturer, c.model), c.serial ? `S/N ${c.serial}` : '', c.status !== 'Installed' ? c.status : ''].filter(Boolean).join(' · ')}>
-          <span className="bay-n">{n}</span><span className="bay-cap">{c.capacity || kind}</span><span className="bay-type">{kind}</span></button>;
+        const failing = /fail|bad|degrad|predict/i.test(c.health || '');  // health from the drive's own report or a note
+        const what = [`${sl.drive_bay ? 'Bay' : 'Slot'} ${n}`, failing ? `failing (${c.health})` : '', c.capacity, c.category, nz(c.manufacturer, c.model), c.serial ? `S/N ${c.serial}` : '', c.status !== 'Installed' ? c.status : ''].filter(Boolean).join(' · ');
+        return <button key={i} type="button" className={`bay filled st-${badgeClass(c.status)}${failing ? ' bay-bad' : ''}`} onClick={() => onFilled(c, n)} title={what} aria-label={what}>
+          <span className="bay-n">{n}</span><span className="bay-cap">{c.capacity || kind}</span><span className="bay-type">{failing ? '⚠ Failing' : kind}</span></button>;
       })}
       {sl.overflow ? <div className="bay-overflow warn-text small">{`+${sl.overflow} more than this group has room for`}</div> : null}
     </div>

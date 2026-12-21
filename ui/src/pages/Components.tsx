@@ -70,7 +70,7 @@ export default function Components({ q: qs }: { q: URLSearchParams }) {
     <div className="storage-sum">{sum ? <><b>{`💾 ${sum.total} of drives`}</b>{` in ${sum.n} drive${sum.n === 1 ? '' : 's'}: `}{sum.parts}</> : null}</div>
     <Table rows={list} empty={rows.length ? 'No parts match.' : 'No parts cataloged yet.'} rowClass={r => hl === String(r.id) ? 'hl' : ''} cols={[
       { label: 'Category', get: r => r.category },
-      { label: 'Part', get: r => <span><b>{nz(r.manufacturer, r.model) || 'None'}</b>{r.part_number ? <div className="muted small mono">{r.part_number}</div> : null}</span> },
+      { label: 'Part', get: r => <span><b>{nz(r.manufacturer, r.model) || `Unnamed ${r.category || 'part'}`}</b>{r.part_number ? <div className="muted small mono">{r.part_number}</div> : null}</span> },
       { label: 'Capacity', get: r => r.capacity || '' },
       { label: 'Interface', get: r => nz(r.interface, r.form_factor) },
       { label: 'Speed', get: r => r.speed || '' },

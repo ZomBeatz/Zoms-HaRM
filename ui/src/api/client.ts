@@ -29,6 +29,7 @@ export async function api<T = any>(method: string, path: string, body?: unknown)
     const d = data && data.detail;
     throw new Error(typeof d === 'string' ? d : (d ? JSON.stringify(d) : r.statusText));
   }
+  if (S.auth?.demo || window.harmDemo) dispatchEvent(new CustomEvent('harm-api', { detail: { method, path, body } }));  // the demo's What to try list
   return data as T;
 }
 export const GET = <T = any>(p: string) => api<T>('GET', p);

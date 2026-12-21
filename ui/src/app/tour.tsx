@@ -42,7 +42,7 @@ const STEPS: Step[] = [
   { title: 'A device', hash: i => `#/devices/${i.pve1}`, spot: '.page-actions',
     text: 'Everything about one machine: where it is, its addresses, one-tap logins, notes and tasks. 🔌 Connect opens its terminal, its files or its screen.' },
   { title: 'Drives and parts', hash: i => `#/devices/${i.pve1}?tab=hardware`,
-    text: 'Drive bays you fill by tapping, RAID math, memory and cards. Bay 3 reports a failing drive, and HaRM knows which spare in the bin fits.' },
+    text: 'Drive bays you fill by tapping, RAID math, memory and cards. Bay 3 shows its failing drive in red, and the parts list says what failed.' },
   { title: 'A terminal in HaRM', hash: i => i.term ? `#/terminal?${i.term}` : '#/run',
     text: 'Signed in with the saved login, right in the page. In the demo the machines are pretend: try qm list, df -h or cat /etc/hosts, then type help.' },
   { title: 'Files on a machine', hash: i => i.term ? `#/files?${i.term.replace(/&u=[^&]*/, '')}` : '#/run',
@@ -50,13 +50,13 @@ const STEPS: Step[] = [
   { title: 'Run on many machines', hash: () => '#/run?cmd=uptime%0Adf%20-h%20%2F',
     text: 'One command on every machine you tick, each with its own saved login, and every answer side by side. Press Run to try it.' },
   { title: 'Status', hash: () => '#/status',
-    text: 'Which devices and services answer, room by room, with a day of history. pve2 dropped off overnight, and Pi-hole stopped 20 minutes ago.' },
+    text: 'Which devices and services answer, room by room, with a day of history. Alex’s desktop went offline, pve2 dropped off for a while overnight, and Pi-hole stopped 20 minutes ago.' },
   { title: 'Docker containers', hash: i => `#/devices/${i.docker}?tab=containers`,
     text: 'Containers on a machine, and which have newer images. Update, restart, stop or read the logs in one click: try Update on nextcloud.' },
   { title: 'Networks and IPs', hash: i => `#/networks/${i.lan}`,
     text: 'Every address on a network: who uses what, conflicts, and the next free addresses. VLANs, DHCP ranges and cables are here too.' },
   { title: 'Spare parts', hash: () => '#/components',
-    text: 'Drives, memory, cards and cables in bins and totes, with what they’re worth and which machines they fit.' },
+    text: 'Drives, memory, cards and cables, and where each one is: a bin, a tote or inside a machine. Sort by interface or size to find one that fits.' },
   { title: 'Logins', hash: () => '#/vault',
     text: 'Passwords and 2FA codes, encrypted with your master password. Open goes straight to the iDRAC or web page and copies the password.' },
   { title: 'Your turn', hash: () => '#/dashboard', spot: '.demo-try',
@@ -123,20 +123,22 @@ function welcome() {
 
 // ---------------------------------------------------------------- what to try (on Home)
 
-interface Try { key: string; label: string; href: (i: Ids) => string; seen: RegExp }
+/* Each item ticks when the visitor does it: `did` matches a request HaRM makes (typing in a terminal,
+   saving a file, pressing Run…), `seen` a page opened outside the tour. The tour itself ticks nothing. */
+interface Try { key: string; label: string; href: (i: Ids) => string; seen?: RegExp; did?: (p: string, b: Row) => boolean }
 const TRY: Try[] = [
-  { key: 'rack', label: 'Open a rack and click a device in it', href: i => `#/racks/${i.rack}`, seen: /^#\/racks\/\d/ },
-  { key: 'terminal', label: 'Open a terminal on pve1 and type help', href: i => i.term ? `#/terminal?${i.term}` : '#/run', seen: /^#\/terminal/ },
-  { key: 'files', label: 'Edit a file in Files, then compare it (≠)', href: i => i.term ? `#/files?${i.term.replace(/&u=[^&]*/, '')}` : '#/run', seen: /^#\/files/ },
-  { key: 'run', label: 'Run one command on six machines', href: () => '#/run?cmd=uptime', seen: /^#\/run/ },
-  { key: 'docker', label: 'Update a Docker container', href: i => `#/devices/${i.docker}?tab=containers`, seen: /tab=containers/ },
+  { key: 'rack', label: 'Open a rack and click a device in it', href: i => `#/racks/${i.rack}` },  // see fromRack below
+  { key: 'terminal', label: 'Open a terminal on pve1 and type help', href: i => i.term ? `#/terminal?${i.term}` : '#/run', did: p => /^\/terminal\/[^/]+\/input$/.test(p) },
+  { key: 'files', label: 'Edit a file in Files and save it', href: i => i.term ? `#/files?${i.term.replace(/&u=[^&]*/, '')}` : '#/run', did: (p, b) => /^\/files\/[^/]+\/do$/.test(p) && b?.op === 'write' },
+  { key: 'run', label: 'Run one command on six machines', href: () => '#/run?cmd=uptime', did: p => /^\/devices\/\d+\/run$/.test(p) },
+  { key: 'docker', label: 'Update a Docker container', href: i => `#/devices/${i.docker}?tab=containers`, did: (p, b) => /\/docker\/op$/.test(p) && b?.op === 'update' },
   { key: 'status', label: 'See what’s offline on Status', href: () => '#/status', seen: /^#\/status/ },
   { key: 'ip', label: 'Find a free IP address', href: i => `#/networks/${i.lan}`, seen: /^#\/networks\/\d/ },
   { key: 'spares', label: 'Find a spare drive that fits pve1', href: () => '#/components', seen: /^#\/components/ },
-  { key: 'build', label: 'Check a PC build for problems', href: i => i.build ? `#/builds/${i.build}` : '#/builds', seen: /^#\/builds/ },
-  { key: 'vault', label: 'Open a login and its 2FA code', href: () => '#/vault', seen: /^#\/vault/ },
-  { key: 'search', label: 'Search for “R730” (press / anywhere)', href: () => '#/search?q=R730', seen: /^#\/search/ },
-  { key: 'lock', label: 'Lock HaRM, then unlock it (demo-password)', href: () => '#/dashboard', seen: /^$/ },
+  { key: 'build', label: 'Check a PC build for problems', href: i => i.build ? `#/builds/${i.build}` : '#/builds', seen: /^#\/builds\/\d/ },
+  { key: 'vault', label: 'Open a login and its 2FA code', href: () => '#/vault', did: p => /^\/credentials\/\d+\/reveal$/.test(p) },
+  { key: 'search', label: 'Search for “R730” in the box at the top', href: () => '#/search?q=R730', seen: /^#\/search\?q=./ },
+  { key: 'lock', label: 'Lock HaRM, then unlock it (demo-password)', href: () => '#/dashboard' },  // demoUnlocked
 ];
 const tried = (): string[] => { try { return JSON.parse(prefGet(TRIED) || '[]'); } catch { return []; } };
 function markTried(key: string) { const t = tried(); if (!t.includes(key)) prefSet(TRIED, JSON.stringify([...t, key])); }
@@ -170,10 +172,21 @@ export function DemoGuide() {
     if (!prefGet(START)) {
       if (/^#?\/?(dashboard)?$/.test(location.hash)) setTimeout(welcome, 400); else prefSet(START, 'link');
     }
-    const on = () => { for (const t of TRY) if (t.seen.test(location.hash) && t.key !== 'lock') markTried(t.key); };
+    const touring = () => useTour.getState().step != null;
+    const on = (e?: HashChangeEvent) => {
+      if (touring()) return;
+      for (const t of TRY) if (t.seen?.test(location.hash)) markTried(t.key);
+      // A device opened from a rack (clicked in it, not through the tour).
+      if (e && /#\/racks\/\d/.test(e.oldURL) && /^#\/devices\/\d/.test(location.hash)) markTried('rack');
+    };
+    const did = (e: Event) => {
+      const { path, body } = (e as CustomEvent).detail;
+      for (const t of TRY) if (t.did?.(path, body || {})) markTried(t.key);
+    };
     on();
     window.addEventListener('hashchange', on);
-    return () => window.removeEventListener('hashchange', on);
+    window.addEventListener('harm-api', did);
+    return () => { window.removeEventListener('hashchange', on); window.removeEventListener('harm-api', did); };
   }, []);
   return step == null ? null : <TourPanel step={step} />;
 }

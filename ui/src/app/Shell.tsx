@@ -249,6 +249,7 @@ export function Shell() {
   handover.current = before;
   return (
     <>
+      <a className="skip-link" href="#view" onClick={e => { e.preventDefault(); const v = document.getElementById('view'); v?.focus(); v?.scrollIntoView(); }}>Skip to content</a>
       <Sidebar top={top} />
       <div className="main">
         <header className="topbar">
@@ -257,7 +258,7 @@ export function Shell() {
           <QuickAdd />
         </header>
         <div className="view-ghost-slot" ref={slot} />
-        <main id="view" key={hash}><PageError><Suspense fallback={<PageWaiting />}><Page path={path} q={q} /></Suspense></PageError></main>
+        <main id="view" key={hash} tabIndex={-1}><PageError><Suspense fallback={<PageWaiting />}><Page path={path} q={q} /></Suspense></PageError></main>
       </div>
       <TabBar top={top} />
       <div className="nav-scrim" onClick={closeNav} />

@@ -229,8 +229,9 @@ try {
     }
     await ev(`[...document.querySelectorAll(".tour button")].find((b) => b.textContent.includes("Explore"))?.click()`);
     await waitFor(".demo-try");
-    const ticked = await ev(`return document.querySelectorAll(".demo-try-list li.done").length`);
-    if (ticked < 8) fail("What to try", `only ${ticked} ticked after the tour`);
+    // The tour opens pages but does nothing on them, so only the terminal (typed into above) is ticked.
+    const ticked = await ev(`return [...document.querySelectorAll(".demo-try-list li.done")].map((li) => li.textContent)`);
+    if (ticked.length !== 1 || !/terminal/.test(ticked[0])) fail("What to try", `after the tour: ${JSON.stringify(ticked)}, expected only the terminal`);
     if (await ev(`return !!document.querySelector(".tour")`)) fail("tour", "still open after Explore on my own");
     // The screen: a picture of a made-up desktop. Discover: a made-up network.
     const t = await ev(`return (await fetch("/api/run/targets", { headers: { "X-HaRM": "1" } }).then((r) => r.json()))[0]`);

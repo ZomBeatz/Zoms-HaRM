@@ -98,9 +98,25 @@ function ModalView({ entry, top }: { entry: Entry; top: boolean }) {
       setTimeout(() => box.current?.querySelector<HTMLElement>('.modal-body input:not([type=checkbox]):not([type=file]), .modal-body select, .modal-body textarea, .modal-body button.primary')?.focus(), 0);
     }
   }, [ctl]);
+  // Focus goes back to what opened the dialog when it closes.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    return () => { if (opener?.isConnected) setTimeout(() => opener.focus(), 0); };
+  }, []);
   useEffect(() => {
     if (!top) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); ctl.close(); } };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); ctl.close(); return; }
+      if (e.key !== 'Tab' || !box.current) return;
+      // Tab stays inside the dialog instead of wandering into the page behind it.
+      const stops = [...box.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+        .filter(el => el.offsetParent !== null || el === document.activeElement);
+      if (!stops.length) return;
+      const first = stops[0], last = stops[stops.length - 1], at = document.activeElement as HTMLElement | null;
+      if (!at || !box.current.contains(at)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+      else if (e.shiftKey && at === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+    };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [top, ctl]);

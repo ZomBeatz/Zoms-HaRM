@@ -188,9 +188,25 @@ export function Tabs({ k, defs, want, wantKey = 0 }: { k: string; defs: TabDef[]
   const id = defs.some(d => d[0] === cur) ? cur : defs[0][0];
   const show = (t: string) => { S.tabs[k] = t; prefSet('harm-tab-' + k, t); setCur(t); };
   useEffect(() => { if (want) show(want); }, [want, wantKey]);  // eslint-disable-line react-hooks/exhaustive-deps
+  // On a narrow screen the tabs scroll sideways: fade the edge that has more, and keep the open tab in view.
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const edges = () => {
+      el.classList.toggle('more-right', el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+      el.classList.toggle('more-left', el.scrollLeft > 2);
+    };
+    el.querySelector<HTMLElement>('button.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    edges();
+    el.addEventListener('scroll', edges, { passive: true });
+    const ro = new ResizeObserver(edges);
+    ro.observe(el);
+    return () => { el.removeEventListener('scroll', edges); ro.disconnect(); };
+  }, [id]);
   return (
     <div>
-      <div className="tabs" role="tablist">
+      <div className="tabs" role="tablist" ref={bar}>
         {defs.map(([t, label, count]) => (
           <button key={t} type="button" role="tab" data-tab={t} className={t === id ? 'on' : undefined} onClick={() => show(t)}>
             {label}{count ? <span className="tab-n">{count}</span> : null}

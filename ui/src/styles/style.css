@@ -218,8 +218,8 @@ dl.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 }
 .u-dev:hover { text-decoration: none; filter: brightness(1.15); }
 .u-dev .dot { margin-left: auto; }
-.u-dev-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.u-dev-sub { opacity: .8; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.u-dev-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 0 auto; max-width: 100%; }
+.u-dev-sub { opacity: .8; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 0; min-width: 0; }  /* the model gives way before the name */
 /* Kinds of device, in the design system's category order (the name always shows too). */
 .cat-1 { --cat: var(--zb-cat-1); } .cat-2 { --cat: var(--zb-cat-2); } .cat-3 { --cat: var(--zb-cat-3); }
 .cat-4 { --cat: var(--zb-cat-4); } .cat-5 { --cat: var(--zb-cat-5); } .cat-6 { --cat: var(--zb-cat-6); }
@@ -534,6 +534,8 @@ html.modal-open, body.modal-open { overflow: hidden; overscroll-behavior: none; 
 .bay-n { position: absolute; top: 2px; left: 5px; font-size: 10px; color: var(--muted); font-family: var(--mono); }
 .bay-cap { font-weight: 700; font-size: 13px; white-space: nowrap; }
 .bay-type { font-size: 10px; color: var(--muted); }
+.bay.filled.bay-bad { background: color-mix(in srgb, var(--bad) 18%, var(--panel)); border-color: var(--bad); }
+.bay-bad .bay-type { color: var(--bad); font-weight: 700; }
 .bay.empty { border-style: dashed; background: transparent; color: var(--muted); }
 .bay.empty .bay-cap { font-size: 18px; font-weight: 400; }
 .bay.empty:hover { border-color: var(--accent); color: var(--accent); }
@@ -577,11 +579,18 @@ html.modal-open, body.modal-open { overflow: hidden; overscroll-behavior: none; 
 .u-dev.st-warn { outline: 2px solid var(--warn); outline-offset: -2px; }
 .u-dev.st-muted, .u-dev.st-info { filter: saturate(.55) brightness(.85); }
 
+.skip-link { position: fixed; left: 12px; top: calc(8px + var(--top-offset)); z-index: 100; padding: 8px 14px; border-radius: var(--radius-sm);
+  background: var(--accent); color: var(--accent-ink); font-weight: 600; transform: translateY(-200%); }
+.skip-link:focus { transform: none; }
+#view:focus { outline: none; }
+/* A link inside grey text is underlined, so it isn't told apart by colour alone. */
+.muted a, .small a, .muted .link-btn { text-decoration: underline; text-underline-offset: 2px; }
+
 /* ---------- small screens */
 @media (max-width: 700px) {
   body { font-size: 15px; }
-  .sidebar { position: fixed; left: 0; top: var(--top-offset); z-index: 40; transform: translateX(-100%); transition: transform .2s; box-shadow: 0 0 40px rgba(0,0,0,.5); height: calc((100dvh - var(--top-offset)) / var(--zoom, 1)); }
-  body.nav-open .sidebar { transform: none; }
+  .sidebar { position: fixed; left: 0; top: var(--top-offset); z-index: 40; transform: translateX(-100%); transition: transform .2s; height: calc((100dvh - var(--top-offset)) / var(--zoom, 1)); }
+  body.nav-open .sidebar { transform: none; box-shadow: 0 0 40px rgba(0,0,0,.5); }  /* no shadow strip while it's closed */
   body.nav-open .nav-scrim { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(0,0,0,.45); }
   .sidebar nav a { padding: 11px 10px; }
   .topbar { padding: 8px 12px; gap: 8px; }
@@ -703,6 +712,9 @@ summary.nav-title:hover { color: var(--text); }
 .pop .qa-menu { right: 0; left: auto; }
 .pop-menu button.danger-item { color: var(--bad); }
 .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 4px 0 16px; overflow-x: auto; scrollbar-width: none; }
+.tabs.more-right { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.tabs.more-left { mask-image: linear-gradient(to right, transparent, #000 40px); }
+.tabs.more-left.more-right { mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
 .tabs button { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 10px 14px; color: var(--muted); font-weight: 600; white-space: nowrap; margin-bottom: -1px; }
 .tabs button:hover { color: var(--text); background: none; }
 .tabs button.on { color: var(--accent); border-bottom-color: var(--accent); }
@@ -1077,6 +1089,7 @@ body.wall .wall-exit:hover { opacity: 1; }
 .run-command { display: flex; flex-direction: column; gap: 8px; }
 .run-command textarea { width: 100%; resize: vertical; }
 .run-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin: 18px 0 8px; }
+.run-cmd { min-width: 0; overflow-wrap: anywhere; }
 .run-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
 .run-result { padding: 10px 12px; border-left: 3px solid var(--line); min-width: 0; }
 .run-result.ok { border-left-color: var(--ok); }
@@ -1112,7 +1125,7 @@ button.sm.on { border-color: var(--accent); color: var(--accent); }
   border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text); font: inherit; cursor: pointer;
   white-space: normal; min-width: 0; height: auto; }
 .demo-choice:hover, .demo-choice:focus-visible { border-color: var(--accent); }
-.demo-choice.primary { border-color: var(--accent); background: var(--accent-soft); }
+button.demo-choice.primary, button.demo-choice.primary:hover, button.demo-choice.primary:focus-visible { border-color: var(--accent); background: var(--accent-soft); color: var(--text); font-weight: 400; }
 .demo-choice-ico { font-size: 24px; line-height: 1; }
 @media (max-width: 560px) { .demo-choices { grid-template-columns: 1fr; } }
 .demo-try-list { columns: 2 260px; column-gap: 24px; }

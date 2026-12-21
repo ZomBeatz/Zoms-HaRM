@@ -35,7 +35,7 @@ export default function Terminal({ q }: { q: URLSearchParams }) {
     term.open(el);
     let gl = true;
     try { const w = new WebglAddon(); w.onContextLoss(() => w.dispose()); term.loadAddon(w); } catch { gl = false; }
-    if (!gl) term.writeln('This browser can’t draw the terminal (it needs WebGL).');
+    if (!gl) term.writeln('Using the simpler terminal: this browser has no WebGL2.');
     fit.fit();
     term.focus();
     let id = '', closed = false, es: EventSource | null = null, all = '';

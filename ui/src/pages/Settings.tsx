@@ -154,6 +154,10 @@ function NewItemDefaults({ app, save }: { app: Row; save: (c: Row) => Promise<vo
 const IDLE: [number, string][] = [[5, '5 minutes'], [10, '10 minutes'], [15, '15 minutes'], [30, '30 minutes'], [60, '1 hour'], [120, '2 hours'],
   [240, '4 hours'], [480, '8 hours'], [0, 'Only when I lock it']];
 const SESSION: [number, string][] = [[4, '4 hours'], [8, '8 hours'], [12, '12 hours'], [24, '1 day'], [72, '3 days'], [168, '1 week']];
+/* A time set outside this list (HARM_IDLE_MINUTES, like the online demo's day) is shown as it is, not as the first choice. */
+const minutesWord = (m: number) => m % 1440 === 0 ? `${m / 1440} day${m === 1440 ? '' : 's'}` : m % 60 === 0 ? `${m / 60} hours` : `${m} minutes`;
+const withCurrent = (list: [number, string][], v: number, word: (n: number) => string): [number, string][] =>
+  list.some(([n]) => n === v) ? list : [...list.slice(0, -1), [v, word(v)], ...list.slice(-1)];
 
 /* The settings page's filter box: hides cards that don't mention what's typed. */
 function useSettingsFilter(text: string) {
@@ -286,11 +290,11 @@ export default function Settings() {
     <Group title="Appearance"><AppearanceCard /><ComfortCard /><EveryoneCard app={app} save={saveApp} /><MenuCard /><WallCard app={app} /></Group>
     <Group title="Locking and security">
       <Card title="Locking"><div>
-        <p>{`${app.idle_minutes ? `Locked after ${IDLE.find(([m]) => m === app.idle_minutes)?.[1] ?? `${app.idle_minutes} minutes`} without use` : 'Locked when you lock it'}, after ${SESSION.find(([h]) => h === app.session_hours)?.[1] ?? `${app.session_hours} hours`} in any case, and whenever the HaRM server restarts. Unlocking needs your master password${auth.totp_enabled ? ' and a 2FA code' : ''}.`}</p>
+        <p>{`${app.idle_minutes ? `Locked after ${IDLE.find(([m]) => m === app.idle_minutes)?.[1] ?? minutesWord(app.idle_minutes)} without use` : 'Locked when you lock it'}, after ${SESSION.find(([h]) => h === app.session_hours)?.[1] ?? `${app.session_hours} hours`} in any case, and whenever the HaRM server restarts. Unlocking needs your master password${auth.totp_enabled ? ' and a 2FA code' : ''}.`}</p>
         <div className="inline">
           <label className="disc-field"><span>Lock when not used for</span>
             <select aria-label="Lock when not used for" value={app.idle_minutes} onChange={e => saveApp({ idle_minutes: +e.target.value })}>
-              {IDLE.map(([m, l]) => <option key={m} value={m}>{l}</option>)}</select></label>
+              {withCurrent(IDLE, app.idle_minutes, minutesWord).map(([m, l]) => <option key={m} value={m}>{l}</option>)}</select></label>
           <label className="disc-field"><span>Sign in again after</span>
             <select aria-label="Sign in again after" value={app.session_hours} onChange={e => saveApp({ session_hours: +e.target.value })}>
               {SESSION.map(([h, l]) => <option key={h} value={h}>{l}</option>)}</select></label>

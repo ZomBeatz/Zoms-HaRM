@@ -26,7 +26,7 @@
   --zb-border: #dcdfe6;
   --zb-text: #1c2030;
   --zb-text-2: #4b5266;
-  --zb-muted: #7a8196;
+  --zb-muted: #646b7f;  /* HaRM: darker than the design system's #7a8196, which is 3.56:1 on the page (text needs 4.5:1) */
 
   /* Accent (a product may change these two) */
   --zb-accent: var(--zb-blue);
@@ -84,7 +84,7 @@
     --zb-border: #303544;
     --zb-text: #e6e8ef;
     --zb-text-2: #b4b9c8;
-    --zb-muted: #868c9f;
+    --zb-muted: #9ba1b3;
     --zb-accent: var(--zb-blue-light);
     --zb-on-accent: #0a0c10;
     --zb-danger: #f87171;
@@ -103,7 +103,7 @@
   --zb-border: #303544;
   --zb-text: #e6e8ef;
   --zb-text-2: #b4b9c8;
-  --zb-muted: #868c9f;
+  --zb-muted: #9ba1b3;
   --zb-accent: var(--zb-blue-light);
   --zb-on-accent: #0a0c10;
   --zb-danger: #f87171;

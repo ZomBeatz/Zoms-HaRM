@@ -15,6 +15,7 @@ function AuthForm({ fields, submitLabel, onSubmit, footer }: { fields: AuthField
   const [vals, setVals] = useState<Record<string, string>>({});
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
   const first = useRef<HTMLInputElement>(null);
   const id = useId();
   useEffect(() => { setTimeout(() => first.current?.focus(), 0); }, []);
@@ -27,10 +28,11 @@ function AuthForm({ fields, submitLabel, onSubmit, footer }: { fields: AuthField
     }}>
       {fields.map((f, i) => (
         <div key={f.k} className="field"><label htmlFor={id + f.k}>{f.label}</label>
-          <input id={id + f.k} ref={i === 0 ? first : undefined} type={f.type || 'password'} autoComplete={f.ac || 'off'} required={!f.optional}
-            inputMode={f.inputmode} placeholder={f.ph} value={vals[f.k] || ''} onChange={e => setVals(v => ({ ...v, [f.k]: e.target.value }))} />
+          <input id={id + f.k} ref={i === 0 ? first : undefined} type={f.type || (show ? 'text' : 'password')} autoComplete={f.ac || 'off'} required={!f.optional}
+            inputMode={f.inputmode} placeholder={f.ph} value={vals[f.k] || ''} onChange={e => { setErr(''); setVals(v => ({ ...v, [f.k]: e.target.value })); }} />
         </div>
       ))}
+      {fields.some(f => !f.type) ? <label className="check auth-show"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} /><span>Show password</span></label> : null}
       <div className="form-error" role="alert">{err}</div>
       <button className="primary block" type="submit" disabled={busy}>{submitLabel}</button>
       {footer}

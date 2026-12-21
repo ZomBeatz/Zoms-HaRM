@@ -1,6 +1,6 @@
 /* Online demo banner (web-demo/demo-boot.js): across the top, as the ZomBeatz design system asks.
    Uses the tokens the app already loads; --top-offset makes room for it in the app's layout. */
-:root { --top-offset: 40px; }
+html:root { --top-offset: 40px; }  /* html:root: wins over the app's own :root, whichever loads last */
 .demo-badge {
   position: fixed; top: 0; left: 0; right: 0; height: 40px; z-index: 45;
   display: flex; align-items: center; gap: 8px; padding: 0 12px;
@@ -19,4 +19,4 @@
   .demo-badge .demo-long { display: none; }
   .demo-badge button, .demo-badge a { padding: 3px 8px; }
 }
-@media print { .demo-badge { display: none; } :root { --top-offset: 0px; } }
+@media print { .demo-badge { display: none; } html:root { --top-offset: 0px; } }

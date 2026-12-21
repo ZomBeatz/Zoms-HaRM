@@ -1,4 +1,4 @@
-/* Export & Share: pick devices and what to include, then copy, download or print. */
+/* Export & share: pick devices and what to include, then copy, download or print. */
 import { useState } from 'react';
 import { GET } from '../api/client';
 import { S, aiOn } from '../lib/state';

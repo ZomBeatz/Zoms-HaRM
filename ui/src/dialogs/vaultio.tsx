@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, GET } from '../api/client';
 import { S } from '../lib/state';
-import { downloadText, genPassword, type Row } from '../lib/util';
+import { canChangeOnMachine, downloadText, genPassword, type Row } from '../lib/util';
 import { copy, modal, toast, type ModalCtl } from '../ui/overlay';
 import { Btn, EyeButton, Small, Spinner, Table } from '../ui/bits';
 
@@ -170,7 +170,7 @@ function ChangeMany({ m, creds, after }: { m: ModalCtl; creds: Row[]; after?: Af
   useEffect(() => {
     (async () => {
       const out: Row[] = [];
-      for (const c of creds.filter(x => x.device_id && x.username)) {
+      for (const c of creds.filter(x => x.device_id && canChangeOnMachine(x))) {
         try {
           const t = await GET(`/devices/${c.device_id}/collect-targets`);
           if (t.is_windows || !t.hosts.length) continue;

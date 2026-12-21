@@ -4,7 +4,9 @@ import { GET } from '../api/client';
 import { S } from '../lib/state';
 import { locPath } from '../lib/lookups';
 import { fmtGB, isVirtual, nz, prefGet, prefSet, type Row } from '../lib/util';
-import { A, Btn, Dot, PageHead, Small, Table } from '../ui/bits';
+import { A, Btn, PageHead, Small, Table } from '../ui/bits';
+import { onlineCell } from '../lib/status';
+import { on as featureOn } from '../lib/features';
 import { Placement, StatusSelect } from '../ui/tables';
 import { editEntity } from '../lib/forms';
 import { Pending, useLoad } from '../app/router';
@@ -28,13 +30,13 @@ export function TaskFlag({ x }: { x?: Row | null }) {
 const EXTRA = ['type', 'loc', 'rack', 'conn', 'kind'];
 
 export default function Devices() {
-  const q = useLoad(() => Promise.all([GET<Row[]>('/devices'), GET('/devices/summary')]));
+  const q = useLoad(() => Promise.all([GET<Row[]>('/devices'), GET('/devices/summary'), GET<Record<string, string>>('/devices/online').catch(() => ({} as Record<string, string>))]));
   const F = S.filters.devices;
   const [, redraw] = useState(0);
   const [open, setOpen] = useState(() => EXTRA.some(k => F[k]) || S.devFiltersOpen);
   const [detailed, setDetailed] = useState(() => prefGet('harm-dev-detailed') === '1');
   if (!q.data) return <Pending q={q} />;
-  const [rows, sum] = q.data;
+  const [rows, sum, online] = q.data;
   const hw = (r: Row) => sum.devices[r.id] || {};
   const set = (k: string, v: string) => { F[k] = v; redraw(n => n + 1); };
   const sel = (key: string, label: string, list: (string | { value: string; label: string })[]) => (
@@ -57,7 +59,7 @@ export default function Devices() {
   return <>
     <PageHead title="Devices" sub={`${rows.length} device${rows.length === 1 ? '' : 's'}`}>
       <Btn label="⇪ Export / PDF" onClick={() => { location.hash = '#/export?ids=' + S.devVisible.join(','); }} />
-      <Btn label="⌨ Run on machines" onClick={() => { location.hash = '#/run'; }} />
+      {featureOn('admin') ? <Btn label="⌨ Run on machines" onClick={() => { location.hash = '#/run'; }} /> : null}
       <Btn label="+ Add device" onClick={() => editEntity('devices', {}, r => { location.hash = `#/devices/${r.id}`; })} cls="primary" />
     </PageHead>
     <div className="toolbar">
@@ -69,8 +71,8 @@ export default function Devices() {
     </div>
     <div className="toolbar extra-filters" hidden={!open}>
       {sel('type', 'All types', types)}
-      {sel('loc', 'All locations', S.lk.locations.map(l => ({ value: String(l.id), label: locPath(l.id) })))}
-      {sel('rack', 'All holders', S.lk.racks.map(r => ({ value: String(r.id), label: r.name })))}
+      {featureOn('places') ? sel('loc', 'All locations', S.lk.locations.map(l => ({ value: String(l.id), label: locPath(l.id) }))) : null}
+      {featureOn('places') ? sel('rack', 'All holders', S.lk.racks.map(r => ({ value: String(r.id), label: r.name }))) : null}
       {sel('conn', 'Hooked up?', [{ value: '1', label: 'Hooked up' }, { value: '0', label: 'Not hooked up' }])}
       {sel('kind', 'Physical & virtual', [{ value: 'phys', label: 'Physical only' }, { value: 'virt', label: 'VMs & containers only' }])}
       <Small label="Clear filters" cls="ghost" onClick={() => { for (const k of [...EXTRA, 'status', 'q']) delete F[k]; redraw(n => n + 1); }} />
@@ -78,18 +80,18 @@ export default function Devices() {
     <div>
       {line.length ? <div className="fleet-line"><b>{`${list.length} device${list.length === 1 ? '' : 's'}`}</b>{' · '}{line.join(' · ')}</div> : null}
       <Table rows={list} empty={rows.length ? 'No devices match the filters.' : 'No devices yet. Add your first one.'} onRow={r => { location.hash = `#/devices/${r.id}`; }} cols={[
-        { label: '', get: r => <Dot on={r.connected} />, sort: r => r.connected, cls: 'narrow' },
         { label: 'Name', get: r => <div><A href={`#/devices/${r.id}`}>{r.name}</A>
           {!detailed && (r.manufacturer || r.model || r.device_type) ? <div className="muted small">{[r.device_type, nz(r.manufacturer, r.model)].filter(Boolean).join(' · ')}</div> : null}</div>, sort: r => r.name },
         detailed && { label: 'Type', get: r => r.device_type || '' },
+        featureOn('monitoring') && { label: 'Online', get: r => onlineCell(online[r.id]), sort: r => online[r.id] || '', opt: true },
         { label: 'Status', get: r => <StatusSelect dev={r} after={q.reload} />, sort: r => r.status },
         detailed && { label: 'Model', get: r => nz(r.manufacturer, r.model) },
         detailed && { label: 'Cores', get: r => hw(r).cores || '', sort: r => hw(r).cores || 0 },
         detailed && { label: 'RAM', get: r => hw(r).ram || <span className="muted">{r.ram || ''}</span>, sort: r => hw(r).ram_gb || 0 },
         detailed && { label: 'Storage', get: r => hw(r).storage || '', sort: r => hw(r).storage_gb || 0 },
         { label: 'IP', get: r => <span className="mono">{detailed ? (r.ips || '') : (r.ips || '').split(', ')[0]}</span> },
-        { label: 'Where', get: r => r.host_id ? <span>⧉ on <A href={`#/devices/${r.host_id}`}>{r.host_name || 'host'}</A></span>
-          : r.rack_id ? <Placement d={r} /> : (r.location_id ? nz(locPath(r.location_id), r.position ? `· ${r.position}` : '') : '') },
+        { label: featureOn('places') ? 'Where' : 'Runs on', opt: !featureOn('places'), get: r => r.host_id ? <span>⧉ on <A href={`#/devices/${r.host_id}`}>{r.host_name || 'host'}</A></span>
+          : !featureOn('places') ? '' : r.rack_id ? <Placement d={r} /> : (r.location_id ? nz(locPath(r.location_id), r.position ? `· ${r.position}` : '') : '') },
         { label: '⚑', get: r => <TaskFlag x={hw(r)} />, sort: r => (hw(r).issues || 0) * 100 + (hw(r).tasks || 0) },
       ]} />
     </div>

@@ -165,10 +165,12 @@ async def run_forever() -> None:
         try:
             conn = db.connect()
             try:
+                from . import monitor
                 conf = config(conn)
+                feature_on = monitor.feature_on(conn, "network")  # Settings > Features
             finally:
                 conn.close()
-            if conf["enabled"] and conf["networks"] and (not _last or time.monotonic() - _last >= conf["interval"] * 60):
+            if feature_on and conf["enabled"] and conf["networks"] and (not _last or time.monotonic() - _last >= conf["interval"] * 60):
                 await scan_now()
         except asyncio.CancelledError:
             raise

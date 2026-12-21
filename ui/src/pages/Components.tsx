@@ -70,15 +70,15 @@ export default function Components({ q: qs }: { q: URLSearchParams }) {
     <div className="storage-sum">{sum ? <><b>{`💾 ${sum.total} of drives`}</b>{` in ${sum.n} drive${sum.n === 1 ? '' : 's'}: `}{sum.parts}</> : null}</div>
     <Table rows={list} empty={rows.length ? 'No parts match.' : 'No parts cataloged yet.'} rowClass={r => hl === String(r.id) ? 'hl' : ''} cols={[
       { label: 'Category', get: r => r.category },
-      { label: 'Part', get: r => <span><b>{nz(r.manufacturer, r.model) || `Unnamed ${r.category || 'part'}`}</b>{r.part_number ? <div className="muted small mono">{r.part_number}</div> : null}</span> },
-      { label: 'Capacity', get: r => r.capacity || '' },
-      { label: 'Interface', get: r => nz(r.interface, r.form_factor) },
-      { label: 'Speed', get: r => r.speed || '' },
+      { label: 'Part', get: r => <span><b>{nz(r.manufacturer, r.model) || nz(r.capacity, r.category) || 'Unnamed part'}</b>{r.part_number ? <div className="muted small mono">{r.part_number}</div> : null}</span> },
+      { label: 'Capacity', get: r => r.capacity || '', opt: true },
+      { label: 'Interface', get: r => nz(r.interface, r.form_factor), opt: true },
+      { label: 'Speed', get: r => r.speed || '', opt: true },
       { label: 'Qty', get: r => r.quantity, sort: r => r.quantity },
       { label: 'Status', get: r => <Badge status={r.status} /> },
-      { label: 'Condition', get: r => r.condition || '' },
+      { label: 'Condition', get: r => r.condition || '', opt: true },
       { label: 'Where', get: r => <CompWhere r={r} /> },
-      { label: 'Serial', get: r => <span className="mono small">{r.serial || ''}</span> },
+      { label: 'Serial', get: r => <span className="mono small">{r.serial || ''}</span>, opt: true },
       { label: '', nosort: true, get: r => <div className="row-actions">
         {r.device_id ? <Small label="To spares" onClick={() => uninstallDialog(r)} /> : (r.quantity > 0 ? <Small label="Install" onClick={() => installDialog(r)} cls="primary" /> : null)}
         <Small label="Edit" onClick={() => editEntity('components', r)} />

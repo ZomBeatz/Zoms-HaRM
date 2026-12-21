@@ -1,4 +1,5 @@
 /* Who's answering: the words for each state, the 24-hour strip, certificate dates, checks and wake-ups. */
+import { useEffect, useState } from 'react';
 import { api, GET } from '../api/client';
 import type { OnlineState, ServiceState } from '../api/types';
 import { toast } from '../ui/overlay';
@@ -36,6 +37,16 @@ export function onlineTitle(st: OnlineState) {
 export function OnlinePill({ st }: { st: OnlineState }) {
   const [word, cls] = onlineWord(st.state);
   return <span className={`badge ${cls}`} title={onlineTitle(st)}>{word}</span>;
+}
+/* A device list's Online column: Online or Offline, and nothing when HaRM doesn't check it. A plain span, so
+ * the table can tell when the column is empty. */
+export const onlineCell = (state?: string) => state === 'up' || state === 'down'
+  ? <span className={`badge ${ONLINE[state][1]}`} title={state === 'down' ? 'Not answering' : 'Answering'}>{ONLINE[state][0]}</span> : null;
+/* Every device's online state, for lists that don't load it themselves. */
+export function useOnline() {
+  const [on, setOn] = useState<Record<string, string>>({});
+  useEffect(() => { GET<Record<string, string>>('/devices/online').then(setOn).catch(() => { /* the column stays empty */ }); }, []);
+  return on;
 }
 export const StateBadge = ({ state }: { state: string }) => <span className={`badge ${onlineWord(state)[1]}`}>{onlineWord(state)[0]}</span>;
 

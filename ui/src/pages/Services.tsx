@@ -286,7 +286,7 @@ export default function Services() {
         ...board.layouts.map((l): MenuItem => [`▸ ${l.name}`, () => use(l)]),
         ['💾 Save this layout as…', saveAs],
         board.layouts.length ? ['🗑 Delete a saved layout…', delSaved] : null]} />
-      <Btn label="+ New" cls="primary" onClick={() => editEntity('services', {}, after)} />
+      <Btn label="+ Add service" cls="primary" onClick={() => editEntity('services', {}, after)} />
     </PageHead>
     <div className="toolbar">
       <input type="search" placeholder="Filter…" aria-label="Filter services" value={find} onChange={e => setFind(e.target.value)} />

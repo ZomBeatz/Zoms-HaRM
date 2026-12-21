@@ -2,13 +2,14 @@
 import { useState } from 'react';
 import { api, GET } from '../api/client';
 import { S } from '../lib/state';
+import { locPath } from '../lib/lookups';
 import type { Row } from '../lib/util';
 import { toast } from '../ui/overlay';
 import { Btn, Card, HelpLink, PageHead } from '../ui/bits';
 import { NOTE_LINKS, NoteItem } from '../lib/notes';
 import { Pending, useLoad } from '../app/router';
 
-export default function Tasks() {
+export default function Tasks({ add = false }: { add?: boolean }) {
   const q = useLoad(() => Promise.all([GET<Row[]>('/notes?done=0'), GET<Row[]>('/notes?done=1')]));
   const [dev, setDev] = useState('');
   const [text, setText] = useState('');
@@ -24,15 +25,20 @@ export default function Tasks() {
     groups.get(k)!.push(n);
   }
   const addTask = async () => {
-    if (!dev || !text.trim()) return toast('Pick a device and type the task', 'bad');
-    await api('POST', '/notes', { entity: 'devices', entity_id: +dev, kind: 'task', body: text.trim() });
+    if (!dev || !text.trim()) return toast('Pick what it’s about and type the task', 'bad');
+    const [entity, eid] = dev.split(':');
+    await api('POST', '/notes', { entity, entity_id: +eid, kind: 'task', body: text.trim() });
     setText('');
     back();
   };
   return <>
-    <PageHead title="Tasks & issues" sub={`${todo.length} open across ${groups.size} item${groups.size === 1 ? '' : 's'}`}><HelpLink s="notes" /></PageHead>
+    <PageHead title="Tasks & issues" sub={todo.length ? `${todo.length} open, on ${groups.size} ${groups.size === 1 ? 'device or place' : 'devices and places'}` : 'Nothing open'}><HelpLink s="notes" /></PageHead>
     <div className="card"><div className="toolbar task-add">
-      <select aria-label="Device" value={dev} onChange={e => setDev(e.target.value)}><option value="">Device…</option>{S.lk.devices.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+      <select aria-label="What it’s about" value={dev} onChange={e => setDev(e.target.value)} autoFocus={add}><option value="">What’s it about?</option>
+        <optgroup label="Devices">{S.lk.devices.map(d => <option key={d.id} value={`devices:${d.id}`}>{d.name}</option>)}</optgroup>
+        {S.lk.racks.length ? <optgroup label="Racks, shelves and bins">{S.lk.racks.map(r => <option key={r.id} value={`racks:${r.id}`}>{r.name}</option>)}</optgroup> : null}
+        {S.lk.locations.length ? <optgroup label="Places">{S.lk.locations.map(l => <option key={l.id} value={`locations:${l.id}`}>{locPath(l.id)}</option>)}</optgroup> : null}
+      </select>
       <input placeholder="New task, e.g. “Replace failed drive in bay 3”" value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addTask(); }} />
       <Btn label="+ Add task" onClick={addTask} cls="primary" />
     </div></div>

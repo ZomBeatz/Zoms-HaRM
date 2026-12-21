@@ -25,7 +25,7 @@ from urllib.parse import urlparse, urlsplit
 
 import pyotp
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, WebSocket
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 
@@ -1302,6 +1302,13 @@ def devices_summary(_s=Depends(require_session), conn=Depends(get_db)):
                                        "ram": units.fmt_gb(tot("ram_gb")) if tot("ram_gb") else None,
                                        "storage": units.fmt_gb(tot("storage_gb")) if tot("storage_gb") else None,
                                        "drives": tot("drives"), "issues": tot("issues"), "tasks": tot("tasks")}}
+
+
+@app.get("/api/devices/online")
+def devices_online(_s=Depends(require_session), conn=Depends(get_db)):
+    """Each device with an address and whether it answers (up, down, unknown, unwatched, off), for the device lists."""
+    return {d["id"]: monitor.device_state(conn, d, with_history=False)["state"]
+            for d in fetch_list(conn, "devices", limit=5000) if d["ips"]}
 
 
 @app.get("/api/clusters/{cid}/full")
@@ -3789,7 +3796,8 @@ def capabilities(request: Request, _s=Depends(require_session), conn=Depends(get
             "backups": [{"name": b.name, "size": b.stat().st_size} for b in backups], "backup_dir": str(BACKUP_DIR),
             "platform": "windows" if os.name == "nt" else "unix", "runs_on": _runs_on(),
             **{k: v for k, v in monitor.settings(conn).items() if k in ("currency", "start_page", *monitor.NEW_ITEM_DEFAULTS)},
-            "ai": monitor.settings(conn)["ai_enabled"], "terminal": monitor.settings(conn)["terminal"]}
+            "ai": monitor.settings(conn)["ai_enabled"], "terminal": monitor.settings(conn)["terminal"],
+            "features_off": monitor.settings(conn)["features_off"]}
 
 
 def _run_scan(path: str) -> dict:
@@ -5249,3 +5257,15 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 def index():
     # The interface is built from ui/ into static/app/ (npm run build) and committed with the code.
     return FileResponse(STATIC / "app" / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+_PAGE_PATH = re.compile(r"[a-z][a-z-]{1,24}(/\d{1,9})?/?")
+
+
+@app.get("/{page:path}", include_in_schema=False)
+def page_without_hash(page: str, request: Request):
+    """A page address typed without its "#" (harm.local:8000/status) opens that page instead of a bare Not Found."""
+    if not _PAGE_PATH.fullmatch(page) or page.split("/")[0] in ("api", "static", "ws"):
+        raise HTTPException(404, "Not Found")
+    query = request.url.query
+    return RedirectResponse("/#/" + page.rstrip("/") + ("?" + query if query else ""), 302)

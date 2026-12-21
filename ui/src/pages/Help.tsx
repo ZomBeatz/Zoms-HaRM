@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { hasKeyboard, MOD } from '../lib/util';
 import { aiOn } from '../lib/state';
+import { on as featureOn, type Feature } from '../lib/features';
 import { A, Btn, PageHead, type Kid } from '../ui/bits';
 import { phoneAppHelp } from '../dialogs/later';
 import { TroubleshootingContent } from './Troubleshooting';
@@ -37,6 +38,10 @@ const HELP: [string, string, () => Kid, { keyboard?: boolean }?][] = [
     <>Catalog spare parts in <A href="#/components">Components</A>. On a phone, use <B>+ New &gt; Scan</B>.</>,
     'Use the search box at the top for anything: a name, IP, MAC, serial or part number.',
   ]} />],
+  ['features', 'Turning features on and off', () => <>
+    <p>HaRM does a lot: online checks, admin over SSH, virtual machines, networks, racks, spare parts, PC builds, prices. If you only want some of it, turn the rest off in <A href="#/settings?s=features">Settings &gt; Features</A>, or pick one of the quick choices there: <B>Everything</B>, <B>Monitoring and admin</B> (no spare parts, racks or PC builds) or <B>Inventory</B> (no online checks or SSH). The setup guide asks too.</p>
+    <p>A feature that’s off leaves the menu, Home, + New, search and this guide, for everyone using this HaRM, and its background checks stop. Nothing is deleted: turn it back on and everything is where you left it.</p>
+  </>],
   ['concepts', 'How things fit together', () => <dl className="kv help-kv">
     <dt>Location</dt><dd>A place: house, room, closet, storage unit. Locations can be nested.</dd>
     <dt>Holder</dt><dd>What hardware sits in or on: a rack or cabinet (with unit numbers), a shelf, bin, tote, drawer, desk, or a pile.</dd>
@@ -72,12 +77,12 @@ const HELP: [string, string, () => Kid, { keyboard?: boolean }?][] = [
     <p>Matching understands that SAS bays take SATA drives, a PCIe x16 slot takes x8/x4/x1 cards, and that “SATA” covers “SATA III”.</p>
     <p><B>Cataloging lots of drives? </B>Use <B>Save &amp; add another</B>. Category, model, capacity, location and so on carry over, so you only scan or type each serial number.</p>
   </>],
-  ['builder', 'PC Builder', () => <>
+  ['builder', 'PC builder', () => <>
     <p>Plan a computer part by part, like PCPartPicker, but mixing three sources:</p>
     <L items={[<><B>Parts library</B>: ~30,000 real parts with specs (see below).</>, <><B>My spare parts</B>: spares already in your Components. Marked “Have” automatically.</>,
       <><B>Custom parts</B>: anything not in the library. Enter the specs you know; they’re saved for reuse.</>]} />
     <L ordered items={[
-      <>Create a build in <A href="#/builds">PC Builder</A> and give it a purpose and budget.</>,
+      <>Create a build in <A href="#/builds">PC builder</A> and give it a purpose and budget.</>,
       <>Click <B>Choose …</B> on each row. With <B>Only compatible</B> ticked, the picker hides parts that clash with what you’ve already chosen and tells you why others don’t fit.</>,
       'Set each part to Have / Need / Ordered and enter prices to track cost and what’s left to buy.',
       <>When it’s assembled, click <B>Create device</B>. HaRM makes the device, fills in CPU/RAM/storage/PSU, adds the motherboard’s memory, M.2, SATA and PCIe slots, and installs the parts.</>,
@@ -88,7 +93,7 @@ const HELP: [string, string, () => Kid, { keyboard?: boolean }?][] = [
   ['library', 'Parts library', () => <>
     <p>The library holds specs for real parts from <a href="https://github.com/buildcores/buildcores-open-db" target="_blank" rel="noopener noreferrer">BuildCores OpenDB</a>, an open, community-maintained database (CC BY-NC-SA 4.0: free for personal, non-commercial use). PCPartPicker itself has no public API and doesn’t allow scraping, so HaRM doesn’t use it.</p>
     <L items={[
-      <><B>Download / update</B> from <A href="#/library">Parts Library</A>. It takes under a minute; run it again any time for newer parts. The server needs internet access for this; nothing else in HaRM does.</>,
+      <><B>Download / update</B> from <A href="#/library">Parts library</A>. It takes under a minute; run it again any time for newer parts. The server needs internet access for this; nothing else in HaRM does.</>,
       <><B>Prices</B> aren’t in the data. Enter what you paid or expect to pay.</>,
       <><B>Custom parts</B>: <B>+ Custom part</B>, or <B>Make custom copy</B> of a library part to correct its specs.</>,
       <><B>Inventory link</B>: on a spare part, <B>▦ Find in library</B> fills model, part number, capacity, interface and form factor and links it, so builds can check it. <B>Add to inventory</B> on a library part does the reverse.</>,
@@ -107,7 +112,7 @@ const HELP: [string, string, () => Kid, { keyboard?: boolean }?][] = [
   ['logins', 'Storing logins', () => <L items={[
     <>Add logins from a device page or the <A href="#/vault">Vault</A>. Passwords, 2FA secrets and secret notes are encrypted with your master password.</>,
     <>Paste a 2FA setup key or an <C>otpauth://</C> link into the TOTP field and HaRM shows live 6-digit codes.</>,
-    <><B>Reveal</B> shows a login for 60 seconds. Every reveal is recorded in the <A href="#/audit">Audit Log</A>.</>,
+    <><B>Reveal</B> shows a login for 60 seconds. Every reveal is recorded in the <A href="#/audit">Audit log</A>.</>,
     'Set “Last rotated” and Home reminds you about logins older than a year.',
     <><B>Bitwarden: </B>the Vault’s <B>⋯</B> menu imports Bitwarden’s or Vaultwarden’s plain .json export (you see each login and its device before anything is saved; delete the file afterwards) and exports for Bitwarden (it asks for your master password again).</>,
     <><B>Old passwords </B>are listed on <A href="#/maintenance">Maintenance</A>, with <B>Change on machine</B>, and <B>Change them all</B> to do them one after another. How old counts as old is in Settings &gt; Status and actions.</>,
@@ -126,7 +131,7 @@ const HELP: [string, string, () => Kid, { keyboard?: boolean }?][] = [
     <p>Every device, rack and room has a <B>Notes &amp; tasks</B> box. Type and press Enter; no edit dialog needed.</p>
     <L items={[<><B>📝 Note</B>: anything worth remembering (“iDRAC shares NIC 1”).</>, <><B>☐ Task</B>: something to do. Tick it off when done; it’s kept as history.</>,
       <><B>🔧 Did</B>: a record of work done (“Replaced PSU 2”, “Updated BIOS to 2.8”).</>, <><B>⚠ Issue</B>: something broken. Marking a drive failed in a bay adds an issue automatically.</>]} />
-    <p>Open tasks and issues appear on Home and on the <A href="#/tasks">Tasks &amp; Notes</A> page. Pin important notes to keep them on top. Search finds note text, and exports include open tasks and recent history.</p>
+    <p>Open tasks and issues appear on Home and on the <A href="#/tasks">Tasks &amp; issues</A> page. Pin important notes to keep them on top. Search finds note text, and exports include open tasks and recent history.</p>
   </>],
   ['hardware', 'CPU, memory and drive bays', () => <L items={[
     <><B>Processors</B>: <B>+ Add CPU</B> to pick a model (the library includes common server CPUs: Opteron 4100 to 4300 and 6100, Xeon 5500/5600, X3400, E5 v1 to v4, Scalable, EPYC). Cores and threads fill in automatically, with totals for multi-socket servers. Not listed? Enter the specs once and it’s saved for reuse.</>,
@@ -267,7 +272,7 @@ const HELP: [string, string, () => Kid, { keyboard?: boolean }?][] = [
       <><B>🌐 Web page through SSH: </B>opens a page that only answers on the machine itself (like Cockpit on 9090), or <B>Another address…</B> the machine can reach, in a new tab. HaRM opens one of its ports 8078–8087 for it, only for your browser. <B>Close</B> it in Connect, or it closes when HaRM locks or after 30 minutes unused. A service card with an address like <C>http://localhost:9000</C> opens that way by itself.</>,
       <><B>⌨ Run on machines </B>(on <A href="#/devices">Devices</A> and <A href="#/actions">Actions</A>): one command on every machine you tick, each with its saved SSH login, and each one’s output side by side; <B>⚡ Save as action…</B> keeps it as an action on each. <B>★ Saved</B> next to the command boxes keeps the commands you use often, encrypted.</>,
       'The terminal, files and web pages only work while HaRM is unlocked, and close when it locks or after 30 minutes unused (the terminal and files also when you leave their page). At most 4 of each are open at once.',
-      <>Opening and closing one is recorded in the <A href="#/audit">Audit Log</A>, and so are file uploads, downloads, copies, changes and commands; what you type in the terminal is never stored. Turn it off in <A href="#/settings">Settings &gt; Locking and security</A>.</>,
+      <>Opening and closing one is recorded in the <A href="#/audit">Audit log</A>, and so are file uploads, downloads, copies, changes and commands; what you type in the terminal is never stored. Turn it off in <A href="#/settings">Settings &gt; Locking and security</A>.</>,
       'It needs the ssh program on the computer running HaRM (built into Windows, macOS and most Linux).',
     ]} />
   </>],
@@ -329,8 +334,14 @@ const HELP: [string, string, () => Kid, { keyboard?: boolean }?][] = [
   ]} />],
 ];
 
+/* Topics about a feature that Settings > Features can turn off. */
+const HELP_FEATURE: Record<string, Feature> = {
+  piles: 'places', racking: 'places', parts: 'parts', builder: 'builder', library: 'builder', networks: 'network', discover: 'network',
+  virtual: 'virtual', status: 'monitoring', actions: 'admin', services: 'services', maintenance: 'admin', connect: 'admin', background: 'admin',
+};
+
 export default function Help({ section }: { section: string | null }) {
-  const here = HELP.filter(([id, , , o]) => (!(o && o.keyboard) || hasKeyboard()) && (id !== 'ai' || aiOn()));
+  const here = HELP.filter(([id, , , o]) => (!(o && o.keyboard) || hasKeyboard()) && (id !== 'ai' || aiOn()) && (!HELP_FEATURE[id] || featureOn(HELP_FEATURE[id])));
   useEffect(() => {
     if (section) setTimeout(() => document.getElementById(`help-${section}`)?.scrollIntoView({ block: 'start' }), 0);
   }, [section]);

@@ -2,7 +2,8 @@
 import { GET } from '../api/client';
 import { S, aiOn } from '../lib/state';
 import { nz, type Row } from '../lib/util';
-import { A, Badge, Btn, Card, Dot, HelpLink, MenuButton, PageHead, Small, Table } from '../ui/bits';
+import { A, Badge, Btn, Card, HelpLink, MenuButton, PageHead, Small, Table } from '../ui/bits';
+import { onlineCell, useOnline } from '../lib/status';
 import { StatusSelect } from '../ui/tables';
 import { deleteEntity, editEntity } from '../lib/forms';
 import { JournalCard } from '../lib/notes';
@@ -38,6 +39,7 @@ export function Locations() {
 
 export function Location({ id }: { id: number }) {
   const q = useLoad(() => GET(`/locations/${id}/contents`));
+  const online = useOnline();
   if (!q.data) return <Pending q={q} />;
   const d = q.data, loc = d.location, back = q.reload;
   const chain: Row[] = [];
@@ -66,8 +68,8 @@ export function Location({ id }: { id: number }) {
     <Card title="Loose devices" actions={<Small label="+ Device" onClick={() => editEntity('devices', { location_id: id, status: 'Active' }, back)} />}>
       <div><p className="muted small">Devices in this room that aren’t on a rack, shelf or in a bin: piles, desks, the floor. Use “Spot” to note where (“pile by the door”).</p>
         <Table rows={d.loose_devices} empty="Nothing loose here." cols={[
-          { label: '', get: r => <Dot on={r.connected} />, sort: r => r.connected, cls: 'narrow' },
           { label: 'Device', get: r => <A href={`#/devices/${r.id}`}>{r.name}</A> },
+          { label: 'Online', get: r => onlineCell(online[r.id]), sort: r => online[r.id] || '', opt: true },
           { label: 'Type', get: r => r.device_type || '' },
           { label: 'Status', get: r => <StatusSelect dev={r} after={back} />, sort: r => r.status },
           { label: 'Spot', get: r => r.position || <span className="muted">not noted</span> },

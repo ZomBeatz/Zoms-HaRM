@@ -72,6 +72,9 @@ CHOICES = {
 
 
 # Where new parts and devices start (Settings > On every device > New items start in).
+# Areas Settings > Features can turn off for everyone using this HaRM. Off hides them in the interface and
+# stops their background work (online checks, machine checks, the new-device watch). Nothing is deleted.
+FEATURES = ("monitoring", "services", "admin", "virtual", "network", "places", "parts", "builder", "money")
 NEW_ITEM_DEFAULTS = ("part_location_id", "part_rack_id", "device_location_id", "device_rack_id")
 
 
@@ -95,7 +98,12 @@ def settings(conn) -> dict:
             "bg_hours": int(conf.get("bg_hours", 6)),
             "pve_backup_days": int(conf.get("pve_backup_days", 2)),
             "password_days": int(conf.get("password_days", 365)),
+            "features_off": [f for f in FEATURES if f in (conf.get("features_off") or [])],
             **{k: conf.get(k) for k in NEW_ITEM_DEFAULTS}}
+
+
+def feature_on(conn, feature: str) -> bool:
+    return feature not in settings(conn)["features_off"]
 
 
 def save_settings(conn, changes: dict) -> dict:
@@ -115,6 +123,11 @@ def save_settings(conn, changes: dict) -> dict:
         if not re.fullmatch(r"[A-Z]{3}", v):
             raise ValueError("Currency: a three-letter code like USD, EUR or GBP")
         cur["currency"] = v
+    if "features_off" in changes:
+        off = changes["features_off"]
+        if not isinstance(off, list) or any(f not in FEATURES for f in off):
+            raise ValueError(f"features_off: a list of {', '.join(FEATURES)}")
+        cur["features_off"] = [f for f in FEATURES if f in off]
     if "site_name" in changes:
         cur["site_name"] = " ".join(str(changes["site_name"] or "").split())[:40]
     for k in NEW_ITEM_DEFAULTS:
@@ -488,7 +501,8 @@ async def run_forever() -> None:
         try:
             conn = db.connect()
             try:
-                mins = settings(conn)["status_interval"]
+                st = settings(conn)
+                mins = 0 if "monitoring" in st["features_off"] else st["status_interval"]
                 if time.monotonic() - _last_prune > 3600:
                     prune(conn)
                     conn.commit()
@@ -504,7 +518,8 @@ async def run_forever() -> None:
             finally:
                 conn.close()
             from . import upkeep
-            await upkeep.run_due(conf)  # machine checks with background logins, if turned on
+            if "admin" not in conf["features_off"]:
+                await upkeep.run_due(conf)  # machine checks with background logins, if turned on
         except asyncio.CancelledError:
             raise
         except Exception as e:  # never take the app down over a check

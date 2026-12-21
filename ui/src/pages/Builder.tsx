@@ -1,4 +1,4 @@
-/* PC Builder and the parts library page. */
+/* PC builder and the parts library page. */
 import { api, GET, loadLookups } from '../api/client';
 import { S } from '../lib/state';
 import { rackInLocation } from '../lib/lookups';
@@ -18,7 +18,7 @@ export function Builds() {
   const [rows, st] = q.data;
   const newBuild = () => editEntity('builds', { status: 'Planning' }, r => { location.hash = `#/builds/${r.id}`; });
   return <>
-    <PageHead title="PC Builder" sub="Plan builds from the parts library, your spare parts and custom parts, with compatibility checks.">
+    <PageHead title="PC builder" sub="Plan builds from the parts library, your spare parts and custom parts, with compatibility checks.">
       <HelpLink s="builder" /><a className="button" href="#/library">▦ Parts library</a><Btn label="+ New build" onClick={newBuild} cls="primary" />
     </PageHead>
     {st.total ? null : <LibraryEmptyCard />}
@@ -26,7 +26,7 @@ export function Builds() {
       <a key={b.id} className="tile" href={`#/builds/${b.id}`}>
         <div className="tile-head"><b>{b.name}</b><Badge status={b.status} /></div>
         <div className="muted small">{[b.purpose, b.device_name ? `→ ${b.device_name}` : ''].filter(Boolean).join(' · ') || ' '}</div>
-        <div className="small">{`${b.item_count} part${b.item_count === 1 ? '' : 's'} · ${money(b.total_price)}${b.budget ? ` of ${money(b.budget)} budget` : ''}`}</div>
+        <div className="small">{`${b.item_count} part${b.item_count === 1 ? '' : 's'} · `}<span className={b.budget && b.total_price > b.budget ? 'warn-text' : undefined}>{`${money(b.total_price)}${b.budget ? ` of ${money(b.budget)} budget` : ''}`}</span>{b.budget && b.total_price > b.budget ? <span className="warn-text">{`, ${money(b.total_price - b.budget)} over`}</span> : null}</div>
       </a>
     ))}</div> : <div className="card onboarding"><h3>No builds yet</h3>
       <p>A build is a parts list for one computer: a new gaming PC, a NAS from spare parts, or an upgrade to something you own. HaRM checks that everything fits together, and once it’s built, turns it into a device with its parts installed.</p>
@@ -95,7 +95,7 @@ export function Build({ id }: { id: number }) {
     onDone: async r => { await loadLookups(); toast(`Device created: ${r.slots} slots, ${r.installed + r.created} parts`); location.hash = `#/devices/${r.device_id}`; },
   });
   return <>
-    <div className="crumbs"><BackLink /><A href="#/builds">PC Builder</A>{' › '}{b.name}</div>
+    <div className="crumbs"><BackLink /><A href="#/builds">PC builder</A>{' › '}{b.name}</div>
     <PageHead title={<span>{b.name} <Badge status={b.status} /></span>} sub={b.purpose || null}>
       <HelpLink s="builder" />
       {b.device_id ? <a className="button" href={`#/devices/${b.device_id}`}>{`→ ${b.device_name || 'Device'}`}</a> : <Btn label="🖥 Create device" onClick={toDevice} cls={d.items.length ? 'primary' : ''} />}
@@ -132,7 +132,7 @@ export function Library() {
   for (const r of st.counts) counts[r.category] = (counts[r.category] || 0) + r.n;
   const src = st.source;
   return <>
-    <PageHead title="Parts Library" sub={st.total ? `${st.total.toLocaleString()} parts to plan builds with and catalog your inventory.` : 'Specs for PC parts, used for builds and compatibility checks.'}>
+    <PageHead title="Parts library" sub={st.total ? `${st.total.toLocaleString()} parts to plan builds with and catalog your inventory.` : 'Specs for PC parts, used for builds and compatibility checks.'}>
       <HelpLink s="library" />
       <Btn label="+ Custom part" onClick={() => customPartDialog({ category: F.cat }, q.reload)} />
       <Btn label={st.total ? '⟳ Update library' : '⬇ Download library'} onClick={() => startLibraryUpdate(q.reload)} cls={st.total ? '' : 'primary'} />

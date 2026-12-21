@@ -2,11 +2,22 @@
 
 ## 0.3.6
 
-**Update HaRM from inside HaRM, and Docker's latest is always a release.**
+**Turn off the parts of HaRM you don't use, and update it from inside HaRM.**
 
+- **Features:** Settings > Features, and the setup guide's first step, turn whole parts of HaRM on or off, with one-click choices for Monitoring and admin or Inventory.
 - **Update now:** on Windows and the Linux AppImage, HaRM downloads the new version, checks it, installs it and starts again, from Home or Settings > About.
-- **One command for the rest:** for a .deb, .rpm or Docker install, Update now shows the command to run, ready to copy.
+- **Online in every device list:** Devices, VMs, hosts, racks and rooms say Online or Offline, in place of a green dot that only meant "hooked up".
 - **Docker:** `latest` is now always the newest published release, and unreleased code has its own tag, `edge`.
+- **One command for the rest:** for a .deb, .rpm or Docker install, Update now shows the command to run, ready to copy.
+- **Tables fit better:** columns that are empty in every row are left out, and the Vault keeps Change on machine and Delete under ⋯.
+- **Plain words and your own time:** the audit log and Home's recent activity say "Device #4" and use your local time, and so do a device's Added and Updated.
+- **+ New** lists Add first and can add a service, a task or a cable. A task can be about a rack, a shelf or a room, not only a device.
+- **Names match:** the menu and the page titles agree (Tasks & issues, Cables, Audit log) and use sentence case, and Maintenance's warnings say Look, like Home.
+- Fixed: Change on machine is no longer offered for web logins (iDRAC, iLO, a NAS page), where it can't work.
+- Fixed: a page address typed without the # (like /status) opens that page instead of an error.
+- Fixed: Maintenance no longer says a machine is checked in the background while background checks are off.
+- Fixed: the uptime report rounds down, so 98.96% no longer shows as 99.0% in red, and an over-budget PC build says how much over.
+- Fixed: a ⋯ menu in the last rows of a table is no longer cut off.
 - Fixed: a strip of the Skip to content link showed above the online demo's banner on every page.
 - Fixed: the installed Linux app now finds the trusted certificates on Fedora, openSUSE and Arch, which the new-version check needs.
 - **Before an update** HaRM saves a copy of its database as `before-update.db` in the backups folder.

@@ -1,5 +1,5 @@
 /* The small pieces every page is made of: buttons, cards, tables, menus, tabs, badges. */
-import { Children, isValidElement, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { S } from '../lib/state';
 import { Ic } from '../lib/icons';
 import { badgeClass, fmtDay, nz, prefGet, prefSet, today, type Row } from '../lib/util';
@@ -88,13 +88,15 @@ export interface Col<T> {
   sort?: (r: T) => unknown;
   cls?: string;
   nosort?: boolean;
+  /* Left out when it's empty in every row (Speed, Serial…), so the table fits. */
+  opt?: boolean;
 }
 /* A table whose headings sort it. Rows are clickable with onRow (not on their buttons and links). */
 export function Table<T extends Row>({ cols, rows, empty = 'Nothing here yet.', onRow, rowClass }: {
   cols: (Col<T> | null | false)[]; rows: T[]; empty?: Kid; onRow?: (r: T) => void; rowClass?: (r: T) => string;
 }) {
   const [sort, setSort] = useState<{ i: number; dir: number }>({ i: -1, dir: 1 });
-  const cs = cols.filter(Boolean) as Col<T>[];
+  const cs = (cols.filter(Boolean) as Col<T>[]).filter(c => !c.opt || rows.some(r => nodeText(c.get(r)).trim()));
   if (!rows.length) return <div className="empty">{empty}</div>;
   let list = rows;
   if (sort.i >= 0 && cs[sort.i]) {
@@ -136,8 +138,10 @@ export type MenuItem = [Kid, () => void, string?] | null | false;
 /* A “⋯” button holding the less-used actions of a page. */
 export function MenuButton({ label, items, cls = '', menuCls = '' }: { label: Kid; items: MenuItem[]; cls?: string; menuCls?: string }) {
   const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<CSSProperties | undefined>();
   const id = useId();
   const wrap = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const other = (e: Event) => { if ((e as CustomEvent).detail !== id) setOpen(false); };
@@ -148,11 +152,24 @@ export function MenuButton({ label, items, cls = '', menuCls = '' }: { label: Ki
     document.addEventListener('keydown', esc);
     return () => { window.removeEventListener(MENU_EVENT, other); document.removeEventListener('click', outside); document.removeEventListener('keydown', esc); };
   }, [open, id]);
+  /* In a table that scrolls sideways the menu would be cut off at the table's edge, so there it floats over
+   * the page next to its button (upwards near the bottom of the window) and closes when the page scrolls. */
+  useLayoutEffect(() => {
+    const btn = wrap.current?.firstElementChild as HTMLElement | null;
+    if (!open || !btn || !wrap.current?.closest('.table-wrap') || innerWidth <= 700) { setPlace(undefined); return; }
+    const r = btn.getBoundingClientRect(), h = menu.current?.offsetHeight || 0;
+    const up = r.bottom + 6 + h > innerHeight - 8 && r.top - 6 - h > 8;
+    setPlace({ position: 'fixed', right: Math.max(8, innerWidth - r.right), left: 'auto', top: up ? r.top - 6 - h : r.bottom + 6 });
+    const close = () => setOpen(false);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => { window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close); };
+  }, [open]);
   return (
     <div className="qa pop" ref={wrap}>
       <button type="button" className={cls || undefined} aria-haspopup="menu" aria-label={label === '⋯' ? 'More actions' : undefined}
         onClick={() => { window.dispatchEvent(new CustomEvent(MENU_EVENT, { detail: id })); setOpen(o => !o); }}>{label}</button>
-      <div className={'qa-menu pop-menu ' + menuCls} hidden={!open} role="menu">
+      <div ref={menu} className={'qa-menu pop-menu ' + menuCls} hidden={!open} role="menu" style={place}>
         {(items.filter(Boolean) as [Kid, () => void, string?][]).map(([l, fn, c], i) => (
           <button key={i} type="button" role="menuitem" className={c || ''} onClick={() => { setOpen(false); fn(); }}>{l}</button>
         ))}

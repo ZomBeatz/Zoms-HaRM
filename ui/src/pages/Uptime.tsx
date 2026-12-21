@@ -4,10 +4,12 @@ import { duration, prefGet, prefSet, type Row } from '../lib/util';
 import { A, Bar, Card, PageHead, Table, type Col } from '../ui/bits';
 import { Pending, useLoad } from '../app/router';
 
+/* Rounded down, so 98.96% never shows as “99.0%” next to the red of under 99. */
+const pctText = (p: number) => p >= 100 || p <= 0 ? String(Math.round(p)) : p >= 99 ? (Math.floor(p * 100) / 100).toFixed(2) : (Math.floor(p * 10) / 10).toFixed(1);
 function PctCell({ x }: { x: Row }) {
   if (x.uptime == null) return null;
   const p = x.uptime * 100;
-  return <Bar pct={p} cls={p < 99 ? 'over' : p < 99.9 ? 'hot' : 'good'} n={`${p >= 99.95 || p === 0 ? Math.round(p) : p.toFixed(p >= 99 ? 2 : 1)}%`} />;
+  return <Bar pct={p} cls={p < 99 ? 'over' : p < 99.9 ? 'hot' : 'good'} n={`${pctText(p)}%`} />;
 }
 const kind = (x: Row) => /container/i.test(x.device_type || '') ? 'Container' : /virtual/i.test(x.device_type || '') ? 'VM' : '';
 

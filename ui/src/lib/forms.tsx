@@ -1,5 +1,6 @@
 /* The add and edit form of every kind of record, and the dialogs that open them. */
 import { api, loadLookups } from '../api/client';
+import { fieldOn } from './features';
 import { LOOKUPS, type EntityName } from '../api/types';
 import { S, rerender } from './state';
 import { locDescendants, rackById, rackHasUnits, rackInLocation } from './lookups';
@@ -352,7 +353,7 @@ export function editEntity(entity: string, rec: Row | null, after?: After, { aut
   const r0 = rec;
   const dlg = formDialog({
     title: (isNew ? 'Add ' : 'Edit ') + LABELS[entity].toLowerCase(),
-    fields: FORMS[entity](rec),
+    fields: FORMS[entity](rec).filter(f => !f || !('k' in f) || fieldOn(f.k || '')),  // Settings > Features
     rec,
     notice,
     preset: isNew ? rec : null,

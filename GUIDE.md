@@ -45,6 +45,8 @@ Tick **Settings > About > Check for new versions**. When a newer version is out,
 
 Your data is kept. Before Update now installs anything, HaRM saves its database as `before-update.db` in the `backups` folder. The AppImage keeps its file name, so shortcuts still work.
 
+You can also download the newer installer and open it, the same way you installed HaRM. It replaces the app and keeps your data and settings. Open browser tabs and the phone app show a **⟳ Reload** banner.
+
 ## Run on a server (Docker or Linux service)
 
 Want HaRM always on, on a home server, NAS or mini PC? There are two ways. Both keep everything in a `data` folder you can back up, and both set up HTTPS by themselves.
@@ -92,7 +94,7 @@ Then connect your phone as below: open `https://<address>:8077/harm-ca.crt` on t
 4. Press **Open HaRM ↗**. Your browser warns once about the certificate, because it doesn't know HaRM's private certificate authority yet. On *this* computer it's safe to continue (Advanced > Proceed), or you can set up trust properly with the phone steps below.
 5. **Create your master password** (10+ characters). It encrypts your stored logins.
 6. **Write down the recovery code** HaRM shows you and keep it somewhere safe. It's the only way back in if you forget the password.
-7. Follow the **setup guide**: locations → racks, shelves and bins → networks → devices. It takes about 10 minutes, and you can skip any step.
+7. Follow the **setup guide**. It first asks what you'll use HaRM for (**Everything**, **Monitoring and admin**, or **Inventory**), then goes through locations → racks, shelves and bins → networks → devices. It takes about 10 minutes, and you can skip any step.
 
 Closing the control panel window keeps HaRM running in the system tray. Right-click the tray icon to open HaRM, stop it, or quit. Tick **Start HaRM when I log in** if you want it running all the time.
 
@@ -109,6 +111,8 @@ When it's done, HaRM sits on your phone's home screen like an app. Long-press th
 **When the phone is the better tool:** wherever the hardware is. At the rack, search finds a device by name, IP, serial or MAC, and its **Network** tab lists every port. At a console, a device's **Logins > Open** copies the password. When parts arrive or you sort a bin, **+ New > New part from label** opens the camera on the label. **AI Assist** turns photos of a whole shelf into inventory. While you work, tick off tasks and note what you did on the device. Setup, Discover and other bulk imports, the PC builder, exports and settings are quicker on a computer.
 
 ## Everyday use
+
+**Only what you use:** **Settings > Features** turns whole parts of HaRM on or off for everyone using it: online checks, services, admin over SSH, virtual machines, networks and discovery, racks and places, spare parts, the PC builder, and prices and warranty. **Monitoring and admin** turns off spare parts, racks, PC builds and prices in one click; **Inventory** turns off online checks, services and SSH. A feature that's off leaves the menu, Home, **+ New**, search and the help, and its background checks stop. Nothing is deleted: turn it back on and everything is where you left it.
 
 **Home** lists what needs attention (devices that went offline, IP conflicts, broken gear, warranties ending, things not hooked up, old passwords) next to your open tasks.
 
@@ -152,7 +156,7 @@ The **⋯** button holds the less common actions: Import specs, check if it's on
 - **This computer**, for the machine HaRM runs on.
 - **Run it yourself:** copy a one-line command, run it on the machine, and paste the result.
 
-**Racks & Storage:** racks show a front/rear picture. Click an empty U to put a device there. Shelves, bins, totes and piles work too.
+**Racks & storage:** racks show a front/rear picture. Click an empty U to put a device there. Shelves, bins, totes and piles work too.
 
 **Power:** give a UPS or PDU what it **Can supply** (in watts, not VA) and each device its **Typical draw** and what it's **Plugged into** (both under **More details**), and give a rack its **Power available**. The rack and UPS pages show how close they are to the limit, and **Home** warns at 80%.
 
@@ -187,15 +191,15 @@ Don't want AI in HaRM at all? Untick **Settings > AI Assist > Use AI features**:
 
 **Components:** everything on the shelf or inside devices. Install parts into devices and take them out again (**To spares**); quantities split automatically. A part added by mistake, by hand or by a scan, has **Delete** (with **Undo**), so it doesn't land in Components. Re-running **Import specs** can **Replace with this scan**, and every import can be undone.
 
-**Virtual & Clusters:** track VMs and containers as devices that **run on** a host (VM ID, vCPUs, memory, disk). A host's **VMs** tab shows what's running on it and how much of its CPU and memory is claimed. Group hosts into **clusters** (Proxmox, Kubernetes, vSphere…). **Discover > Proxmox** imports a whole Proxmox cluster with all its VMs and containers.
+**Virtual & clusters:** track VMs and containers as devices that **run on** a host (VM ID, vCPUs, memory, disk). A host's **VMs** tab shows what's running on it and how much of its CPU and memory is claimed. Group hosts into **clusters** (Proxmox, Kubernetes, vSphere…). **Discover > Proxmox** imports a whole Proxmox cluster with all its VMs and containers.
 
 **Main address:** if a device has several IPs (OS plus iDRAC, for example), tap the 🌐 address on its page and pick **☆ Main**. That one is used for quick links, logins and lists. Management ports are never picked automatically.
 
 **Networks & IPs** keeps subnets and VLANs, with an IP map showing who uses what and the next free addresses. **Discover** brings in what's on your network from **any router** (paste its client or DHCP list: pfSense, OPNsense, OpenWrt, Pi-hole, MikroTik, Omada, ordinary home routers), a **UniFi** console (API key), **Proxmox**, or a **network scan**. Phones, tablets, TVs, consoles and smart-home gear are recognised by name. You review everything before it's saved.
 
-**PC Builder:** plan builds from about 30,000 library parts or your own spares, with compatibility checks. **Create device** turns a finished build into a real device.
+**PC builder:** plan builds from about 30,000 library parts or your own spares, with compatibility checks. **Create device** turns a finished build into a real device.
 
-**Export & Share:** copy devices as text for a person or an AI assistant, download CSV/JSON, or print a spec sheet or sell sheet to PDF.
+**Export & share:** copy devices as text for a person or an AI assistant, download CSV/JSON, or print a spec sheet or sell sheet to PDF.
 
 **Settings:** appearance (match your computer, light or dark), text size and spacing, how dates, times and lengths read, less motion, high contrast, notes order, a sound when something goes offline, a shorter menu, a wall display mode, currency, the page HaRM starts on, a name for this HaRM, where new items start, when it locks, master password, two-factor login, recovery code, phones and tablets, how often to check what's online, AI Assist, backups (and how many to keep), keyboard shortcuts, and About with **Report a bug or get help** (Discord, GitHub or email, with your version and how HaRM runs ready to copy) and **Check for new versions**. **Find a setting…** at the top filters the page.
 
@@ -217,10 +221,6 @@ It holds the database, the daily backups (`backups`), HaRM's certificates (`tls`
 ### Copying backups to a second place
 
 **Settings > Data & backups > Copy to a second place** copies each day's backup to another disk, like a NAS share or a USB drive, and keeps the last 7 to 90 there. The folder must be on (or mounted on) the computer HaRM runs on; in Docker, add it under `volumes:` (see `docker-compose.yml`). Logins stay encrypted in the copies.
-
-## Updating
-
-Download the newer installer and open it, the same way you installed HaRM. It replaces the app and keeps your data and settings. Open browser tabs and the phone app show a **⟳ Reload** banner.
 
 ## Uninstalling
 
@@ -253,7 +253,7 @@ Still stuck? Tell us in **#harm-feedback** on the [ZomBeatz Discord](https://dis
 
 - Logins are encrypted (AES-256-GCM) with a key that only your master password or recovery code unlocks. Nobody can read them from a copied database.
 - HaRM locks itself after 30 minutes idle (change it in **Settings > Locking and security**). Optional two-factor login is in **Settings**.
-- Every change, sign-in, password reveal, action run, terminal, file change, command and export is recorded in the **Audit Log**.
+- Every change, sign-in, password reveal, action run, terminal, file change, command and export is recorded in the **Audit log**.
 - A **web page through SSH** only lets in the browser that opened it (by its address), and closes when HaRM locks. Computers that reach HaRM from the same address (like several behind one VPN or router) could reach it too while it's open.
 - The **terminal in HaRM** only works while HaRM is unlocked and never stores what you type. Logins leave HaRM only in an **Export for Bitwarden**, which asks for the master password again.
 - **Actions** run commands on your machines with your saved logins, so they only work while HaRM is unlocked. Their results are encrypted like your logins. HaRM never allows SSH settings that could run a program on its own computer.

@@ -2,9 +2,9 @@
 import { api, loadLookups } from '../api/client';
 import { S, rerender } from '../lib/state';
 import { locPath } from '../lib/lookups';
-import { badgeClass as badgeCls, fmtDay, nz, type Row } from '../lib/util';
+import { badgeClass as badgeCls, canChangeOnMachine, fmtDay, nz, type Row } from '../lib/util';
 import { copy, toast } from './overlay';
-import { A, ExtLink, Mono, Small, Table } from './bits';
+import { A, ExtLink, MenuButton, Mono, Small, Table } from './bits';
 import { RowActions, deleteEntity, editCredential } from '../lib/forms';
 import { revealCredential } from '../dialogs/credential';
 import { changeOnMachine } from '../dialogs/later';
@@ -17,18 +17,20 @@ export function CredTable({ rows, after }: { rows: Row[]; after?: After }) {
     { label: 'Kind', get: r => r.kind || '' },
     { label: 'Username', get: r => r.username ? <span className="inline"><code>{r.username}</code><Small label="Copy" onClick={() => copy(r.username, 'Username')} /></span> : '' },
     { label: 'Device', get: r => r.device_id ? <A href={`#/devices/${r.device_id}`}>{r.device_name}</A> : '' },
-    { label: 'URL', get: r => <ExtLink url={r.url} /> },
-    { label: '2FA', get: r => r.has_totp ? '✓' : '' },
-    { label: 'Rotated', get: r => fmtDay(r.last_rotated) },
+    { label: 'URL', get: r => <ExtLink url={r.url} />, opt: true },
+    { label: '2FA', get: r => r.has_totp ? '✓' : '', opt: true },
+    { label: 'Changed', get: r => fmtDay(r.last_rotated), opt: true },
     { label: '', nosort: true, get: r => (
       <div className="row-actions">
-        <Small label="Open ↗" onClick={() => revealCredential(r)} cls="primary" />
+        <Small label="Open" onClick={() => revealCredential(r)} cls="primary" />
         {r.has_password ? <Small label="Copy pw" onClick={async () => {
           try { const s = await api('POST', `/credentials/${r.id}/reveal`); copy(s.password, 'Password'); } catch (e) { toast((e as Error).message, 'bad'); }
         }} /> : null}
         <Small label="Edit" onClick={() => editCredential(r, after)} />
-        {r.username && r.has_password ? <Small label="🔑 Change on machine…" title="Set a new password on the machine over SSH, and keep it here" onClick={() => changeOnMachine(r, after)} /> : null}
-        <Small label="Delete" onClick={() => deleteEntity('credentials', r, after)} cls="ghost-danger" />
+        <MenuButton label="⋯" cls="sm" items={[
+          canChangeOnMachine(r) ? ['🔑 Change on machine…', () => changeOnMachine(r, after)] : null,
+          ['🗑 Delete', () => deleteEntity('credentials', r, after), 'danger-item'],
+        ]} />
       </div>
     ) },
   ]} />;
@@ -42,10 +44,10 @@ export function ConnTable({ rows, after, perspective }: { rows: Row[]; after?: A
     { label: 'To', get: r => flip(r) ? <span><A href={`#/devices/${r.a_device_id}`}>{r.a_device_name}</A>{' : '}{r.a_port || 'None'}</span>
       : r.b_device_id ? <span><A href={`#/devices/${r.b_device_id}`}>{r.b_device_name}</A>{' : '}{r.b_port || 'None'}</span> : <span className="muted">{r.b_endpoint || ''}</span> },
     { label: 'Medium', get: r => r.medium || '' },
-    { label: 'Speed', get: r => r.speed || '' },
-    { label: 'Label', get: r => r.cable_label || '' },
-    { label: 'Length', get: r => r.length || '' },
-    { label: 'Color', get: r => r.color || '' },
+    { label: 'Speed', get: r => r.speed || '', opt: true },
+    { label: 'Label', get: r => r.cable_label || '', opt: true },
+    { label: 'Length', get: r => r.length || '', opt: true },
+    { label: 'Color', get: r => r.color || '', opt: true },
     { label: '', nosort: true, get: r => <RowActions entity="connections" r={r} after={after} /> },
   ]} />;
 }

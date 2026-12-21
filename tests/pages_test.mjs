@@ -121,7 +121,7 @@ try {
     const menus = await ev(`return [...document.querySelectorAll('#view button')].filter((b) => b.textContent.trim().startsWith('⋯')).length`);
     for (let i = 0; i < menus; i++) {
       const items = await ev(`const b = [...document.querySelectorAll('#view button')].filter((b) => b.textContent.trim().startsWith('⋯'))[${i}]; b.click();
-        await new Promise((r) => setTimeout(r, 150)); const m = [...document.querySelectorAll('[role=menu]')].find((m) => !m.hidden && m.offsetParent);
+        await new Promise((r) => setTimeout(r, 150)); const m = [...document.querySelectorAll('[role=menu]')].find((m) => !m.hidden && m.getClientRects().length);  // offsetParent is null for a fixed menu (in a table)
         const t = m ? m.innerText : ''; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return t;`);
       if (!items.trim()) fail(r, `⋯ menu ${i + 1} opens empty`);
     }

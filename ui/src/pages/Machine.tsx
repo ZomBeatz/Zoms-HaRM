@@ -14,7 +14,7 @@ export { fmtBytes };
 const LEVEL: Record<string, string> = { bad: 'bad', warn: 'warn', info: 'info' };
 export const ProblemList = ({ items, showDevice = false }: { items: Problem[]; showDevice?: boolean }) =>
   items.length ? <ul className="plain-list">{items.map(p => <li key={(p.device_id || '') + p.key}>
-    <span className={`badge ${LEVEL[p.level]}`}>{p.level === 'bad' ? 'Problem' : p.level === 'warn' ? 'Check' : 'Note'}</span>{' '}
+    <span className={`badge ${LEVEL[p.level]}`}>{p.level === 'bad' ? 'Problem' : p.level === 'warn' ? 'Look' : 'Note'}</span>{' '}
     {showDevice && p.device ? <>{p.device_id ? <a href={`#/devices/${p.device_id}?tab=health`}><b>{p.device}</b></a> : <b>{p.device}</b>}{': '}</> : null}{p.text}</li>)}</ul> : null;
 
 const hoursText = (h: number) => h % 24 ? `${h} hours` : h === 24 ? 'day' : `${h / 24} days`;

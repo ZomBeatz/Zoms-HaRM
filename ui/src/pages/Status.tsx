@@ -1,6 +1,7 @@
 /* Status: which devices are answering right now, grouped by where they are. */
 import { useEffect } from 'react';
 import { api, GET, loadLookups } from '../api/client';
+import { on as featureOn } from '../lib/features';
 import { S } from '../lib/state';
 import { alertChime, look, setLook } from '../lib/look';
 import { locPath } from '../lib/lookups';
@@ -40,7 +41,7 @@ function StatusTile({ d, after }: { d: Row; after: () => void }) {
   const [cat] = deviceCategory(d.device_type);
   const where = d.rack_name ? `${d.rack_name}${d.rack_u ? ` U${d.rack_u}` : ''}` : d.host_name ? `on ${d.host_name}` : '';
   const acts = [
-    ...d.actions.slice(0, 3).map((a: Row) => <Small key={'a' + a.id} label={`▶ ${a.name}`} onClick={() => runAction(a, { after })} />),
+    ...(featureOn('admin') ? d.actions : []).slice(0, 3).map((a: Row) => <Small key={'a' + a.id} label={`▶ ${a.name}`} onClick={() => runAction(a, { after })} />),
     d.can_wake && d.state === 'down' ? <Small key="wake" label="⏻ Wake" onClick={() => wakeDevice(d.id, d.name)} /> : null,
     d.mgmt_url ? <a key="mgmt" className="button sm" href={d.mgmt_url} target="_blank" rel="noopener noreferrer">Manage ↗</a> : null,
   ].filter(Boolean);
@@ -60,13 +61,13 @@ function StatusTile({ d, after }: { d: Row; after: () => void }) {
         <span key={sv.id} className="st-other small">{sv.name} <ServicePill sv={sv as any} />
           {sv.cert_expires && (new Date(sv.cert_expires).getTime() - Date.now()) < 30 * 864e5 ? <> <span className="badge warn" title="Its certificate">Certificate <CertText date={sv.cert_expires} /></span></> : null}</span>
       ))}</div> : null}
-      {d.containers ? <div className="st-others"><a className="st-other small" href={`#/devices/${d.id}?tab=containers`}
+      {d.containers && featureOn('admin') ? <div className="st-others"><a className="st-other small" href={`#/devices/${d.id}?tab=containers`}
         title={d.containers.at ? `Containers as read ${timeAgo(d.containers.at)}` : undefined}>
         {`🐳 ${d.containers.total} container${d.containers.total === 1 ? '' : 's'}`}
         {d.containers.problems.length ? <> <span className="badge bad">{`${d.containers.problems.join(', ')} not running`}</span></> : null}
         {d.containers.updates.length ? <> <span className="badge info">{`${d.containers.updates.length} update${d.containers.updates.length === 1 ? '' : 's'}`}</span></> : null}
       </a></div> : null}
-      {d.health?.length ? <div className="st-others"><a className="st-other small" href={`#/devices/${d.id}?tab=health`} title={d.health.map((p: { text: string }) => p.text).join('\n')}>
+      {d.health?.length && featureOn('admin') ? <div className="st-others"><a className="st-other small" href={`#/devices/${d.id}?tab=health`} title={d.health.map((p: { text: string }) => p.text).join('\n')}>
         {'🩺 '}<span className={`badge ${d.health.some((p: { level: string }) => p.level === 'bad') ? 'bad' : 'warn'}`}>{d.health.length === 1 ? d.health[0].text : `${d.health.length} things to check`}</span>
       </a></div> : null}
       <HistoryStrip st={d as any} />
@@ -187,7 +188,7 @@ export default function Status() {
       ]} />
     </PageHead>
     {d.devices.length ? <div className="stats st-stats">{stat(counts.up, 'Online', 'st-up')}{stat(counts.down, 'Offline', counts.down ? 'st-down' : '')}{stat(counts.other, 'Not checked', '')}</div> : null}
-    <NewDevicesCard list={nw.pending || []} after={reload} />
+    {featureOn('network') ? <NewDevicesCard list={nw.pending || []} after={reload} /> : null}
     {!d.status_interval ? <div className="banner">Automatic checks are off, so this page only changes when you press Check now. <a className="button sm" href="#/settings">Settings</a></div> : null}
     {!d.devices.length ? <div className="empty-state"><div className="empty-ico">📶</div>
       <p>Devices show up here once they have an IP address. HaRM then checks whether each one answers.</p><a className="button primary" href="#/devices">Go to Devices</a></div>

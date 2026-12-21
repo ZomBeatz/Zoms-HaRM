@@ -4,15 +4,16 @@ import { api, GET, loadLookups } from '../api/client';
 import type { Device, DeviceFull, SlotUsage } from '../api/types';
 import { S } from '../lib/state';
 import { locPath } from '../lib/lookups';
-import { badgeClass, clock, fmtDay, fmtGB, fmtMs, forHowLong, isVirtual, money, nz, prefDel, prefGet, prefSet, splitTokens, STORAGE_CATS, timeAgo, type Row } from '../lib/util';
+import { badgeClass, clock, fmtDay, fmtGB, fmtWhen, fmtMs, forHowLong, isVirtual, money, nz, prefDel, prefGet, prefSet, splitTokens, STORAGE_CATS, timeAgo, type Row } from '../lib/util';
 import { choose, copy, modal, toast, type ModalCtl } from '../ui/overlay';
 import { A, Badge, Bar, Btn, Card, Dot, ExtLink, KV, MenuButton, PageHead, Small, Table, Tabs, WarrantyCell, usePopMenu, type Kid } from '../ui/bits';
 import { formDialog } from '../ui/form';
 import { ConnTable, CredTable, IfaceTable, Placement, StatusSelect } from '../ui/tables';
 import { RowActions, deleteEntity, editCredential, editEntity, PART_CHIPS } from '../lib/forms';
 import { JournalCard, isOpenTask } from '../lib/notes';
+import { on as featureOn } from '../lib/features';
 import { ActionExamples, ActionsTable, editAction } from '../lib/actions';
-import { CertText, HistoryStrip, OnlinePill, ServicePill, StateBadge, checkDevice, onlineTitle, wakeDevice } from '../lib/status';
+import { CertText, HistoryStrip, OnlinePill, ServicePill, StateBadge, checkDevice, onlineCell, onlineTitle, useOnline, wakeDevice } from '../lib/status';
 import { revealCredential } from '../dialogs/credential';
 import { deletePart, installDialog, uninstallDialog } from '../dialogs/parts';
 import { importSpecs, undoImport } from '../dialogs/import';
@@ -297,6 +298,7 @@ function DevicePowerCard({ p }: { p: Row | null }) {
 
 /* VMs and containers on a host, with how much of the host they claim. */
 function GuestsCard({ dev, d, back }: { dev: Device; d: DeviceFull; back: Back }) {
+  const online = useOnline();
   const t = d.guest_totals;
   const threads = d.cpus.threads || d.cpus.cores || 0;
   const ramGb = d.memory.total_gb || 0;
@@ -312,12 +314,12 @@ function GuestsCard({ dev, d, back }: { dev: Device; d: DeviceFull; back: Back }
       <div>
         {t.count ? <div className="bars">{meter('CPU', t.vcpus, threads, ' vCPU')}{meter('Memory', +t.ram_gb.toFixed(1), +ramGb.toFixed(1), ' GB')}</div> : null}
         <Table rows={d.guests} empty="No VMs or containers recorded on this host yet. Add them here, or import them from Proxmox in Discover." onRow={r => { location.hash = `#/devices/${r.id}`; }} cols={[
-          { label: '', get: r => <Dot on={r.status === 'Active'} />, sort: r => r.status, cls: 'narrow' },
           { label: 'Name', get: r => <div><A href={`#/devices/${r.id}`}>{r.name}</A><div className="muted small">{nz(r.device_type, r.vm_id ? `· ID ${r.vm_id}` : '')}</div></div> },
           { label: 'vCPU', get: r => r.vcpus ?? '', sort: r => r.vcpus || 0 },
           { label: 'Memory', get: r => r.vm_ram_gb != null ? `${r.vm_ram_gb} GB` : '', sort: r => r.vm_ram_gb || 0 },
           { label: 'Disk', get: r => r.vm_disk_gb != null ? `${r.vm_disk_gb} GB` : '', sort: r => r.vm_disk_gb || 0 },
           { label: 'IP', get: r => <span className="mono">{(r.ips || '').split(', ')[0]}</span> },
+          { label: 'Online', get: r => onlineCell(online[r.id]), sort: r => online[r.id] || '', opt: true },
           { label: 'Status', get: r => <StatusSelect dev={r} after={back} />, sort: r => r.status },
         ]} />
       </div>
@@ -426,16 +428,16 @@ export default function Device({ id, q: qs }: { id: number; q: URLSearchParams }
     <PageHead title={<span>{dev.name}</span>} sub={nz(dev.device_type, dev.manufacturer, dev.model) || null}>
       <StatusSelect dev={dev} after={back} />
       <button type="button" className={'toggle ' + (dev.connected ? 'on' : 'off')} onClick={toggleConnected}><Dot on={dev.connected} />{dev.connected ? 'Hooked up' : 'Not hooked up'}</button>
-      <Btn label="🔌 Connect" onClick={() => connectDialog({ ...dev, services: d.services })} />
+      {featureOn('admin') ? <Btn label="🔌 Connect" onClick={() => connectDialog({ ...dev, services: d.services })} /> : null}
       <Btn label="Edit" onClick={actions.edit} cls="primary" />
       <MenuButton label="⋯" items={[
         ['⇩ Import specs…', actions.importSpecs],
         S.lastImport[id] ? ['↶ Undo last import', () => undoImport(id, back)] : null,
-        ['🩺 Health and updates…', () => setTab('health')],
-        ['🐳 Docker containers…', () => setTab('containers')],
-        ['⟳ Check if it’s online', check],
+        featureOn('admin') ? ['🩺 Health and updates…', () => setTab('health')] : null,
+        featureOn('admin') ? ['🐳 Docker containers…', () => setTab('containers')] : null,
+        featureOn('monitoring') ? ['⟳ Check if it’s online', check] : null,
         d.can_wake ? ['⏻ Wake up (Wake-on-LAN)', () => wakeDevice(id, dev.name)] : null,
-        ['⚡ New action…', () => editAction({ device_id: id }, back)],
+        featureOn('admin') ? ['⚡ New action…', () => editAction({ device_id: id }, back)] : null,
         ['📝 Add note or task', () => { setTab('overview'); setTimeout(() => document.querySelector<HTMLTextAreaElement>('.note-input')?.focus(), 50); }],
         ['⇪ Export / PDF / sell sheet', () => { location.hash = `#/export?ids=${id}`; }],
         ['🏷 Print label…', () => printLabels([id])],
@@ -444,13 +446,13 @@ export default function Device({ id, q: qs }: { id: number; q: URLSearchParams }
       ]} />
     </PageHead>
     <div className="facts">
-      {['up', 'down', 'unknown'].includes(on.state) ? <button type="button" className="fact" title={`${onlineTitle(on)}. Tap to check now.`} onClick={check}>
+      {featureOn('monitoring') && ['up', 'down', 'unknown'].includes(on.state) ? <button type="button" className="fact" title={`${onlineTitle(on)}. Tap to check now.`} onClick={check}>
         <OnlinePill st={on} /><span className="muted small">{on.state === 'up' && on.latency_ms != null ? fmtMs(on.latency_ms) : on.state === 'down' && on.since ? forHowLong(on.since) : ''}</span></button> : null}
-      {dev.location_id || dev.rack_id ? <Fact ico="📍" title="Where it is"><span>
+      {featureOn('places') && (dev.location_id || dev.rack_id) ? <Fact ico="📍" title="Where it is"><span>
         {dev.rack_id ? <A href={`#/racks/${dev.rack_id}`}>{dev.rack_name}</A> : <A href={`#/locations/${dev.location_id}`}>{locPath(dev.location_id)}</A>}
         {dev.rack_u ? ` · U${dev.rack_u}` : (dev.position ? ` · ${dev.position}` : '')}</span></Fact> : null}
       {dev.host_id ? <Fact ico="🖥" title="Host"><span>Runs on <A href={`#/devices/${dev.host_id}`}>{dev.host_name || 'host'}</A>{dev.vm_id ? ` · ID ${dev.vm_id}` : ''}</span></Fact> : null}
-      {dev.cluster_id ? <Fact ico="🧩" title="Cluster"><A href={`#/clusters/${dev.cluster_id}`}>{dev.cluster_name || 'cluster'}</A></Fact> : null}
+      {featureOn('virtual') && dev.cluster_id ? <Fact ico="🧩" title="Cluster"><A href={`#/clusters/${dev.cluster_id}`}>{dev.cluster_name || 'cluster'}</A></Fact> : null}
       {mainIface ? <IpFact ips={ips} main={mainIface} isMgmt={isMgmt} setPrimary={setPrimary} /> : null}
       {dev.mgmt_url ? <Fact ico="🖥" title={dev.mgmt_url}><a href={dev.mgmt_url} target="_blank" rel="noopener noreferrer">Management ↗</a></Fact> : null}
       {d.credentials.slice(0, 3).map((c: Row) => <button key={c.id} type="button" className="fact" title="Open / reveal this login" onClick={() => revealCredential(c)}><span>🔑</span>{c.label}</button>)}
@@ -477,22 +479,24 @@ export default function Device({ id, q: qs }: { id: number; q: URLSearchParams }
             ['Plugged into', dev.powered_by_id ? <A href={`#/devices/${dev.powered_by_id}`}>{powerName}</A> : ''],
             ['Asset tag', dev.asset_tag],
             ['Tags', dev.tags ? <span>{dev.tags.split(',').map((t: string) => t.trim()).filter(Boolean).map((t: string) => <span key={t} className="tag">{t}</span>)}</span> : ''],
-            ['PC build', d.builds.length ? <span>{d.builds.map((b) => <A key={b.id} href={`#/builds/${b.id}`}>{b.name}</A>)}</span> : ''],
+            ['PC build', featureOn('builder') && d.builds.length ? <span>{d.builds.map((b) => <A key={b.id} href={`#/builds/${b.id}`}>{b.name}</A>)}</span> : ''],
           ]} /></Card>
-          <Card title="Location & purchase"><KV pairs={[
-            ['Location', dev.location_id ? <A href={`#/locations/${dev.location_id}`}>{locPath(dev.location_id)}</A> : ''],
-            ['Rack / holder', rackInfo],
-            ['Spot', dev.position],
-            ['Purchased', nz(fmtDay(dev.purchase_date), dev.vendor ? `from ${dev.vendor}` : '')],
-            ['Price', money(dev.purchase_price)],
-            ['Original price', money(dev.msrp)],
-            ['Current value', dev.market_value != null ? `${money(dev.market_value)}${dev.value_checked ? ` (checked ${fmtDay(dev.value_checked)})` : ''}` : ''],
-            ['Warranty until', <WarrantyCell d={dev.warranty_until} />],
-            ['Added', dev.created_at], ['Updated', dev.updated_at],
+          <Card title={featureOn('money') ? (featureOn('places') ? 'Location & purchase' : 'Purchase') : (featureOn('places') ? 'Location' : 'History')}><KV pairs={[
+            ...(featureOn('places') ? [
+              ['Location', dev.location_id ? <A href={`#/locations/${dev.location_id}`}>{locPath(dev.location_id)}</A> : ''],
+              ['Rack / holder', rackInfo],
+              ['Spot', dev.position]] as [string, Kid][] : []),
+            ...(featureOn('money') ? [
+              ['Purchased', nz(fmtDay(dev.purchase_date), dev.vendor ? `from ${dev.vendor}` : '')],
+              ['Price', money(dev.purchase_price)],
+              ['Original price', money(dev.msrp)],
+              ['Current value', dev.market_value != null ? `${money(dev.market_value)}${dev.value_checked ? ` (checked ${fmtDay(dev.value_checked)})` : ''}` : ''],
+              ['Warranty until', <WarrantyCell d={dev.warranty_until} />]] as [string, Kid][] : []),
+            ['Added', fmtWhen(dev.created_at)], ['Updated', fmtWhen(dev.updated_at)],
           ]} /></Card>
         </div>
       </>],
-      ...(showGuests ? [['vms', 'VMs', d.guests.length || null, () => <GuestsCard dev={dev} d={d} back={back} />] as [string, Kid, number | null, () => Kid]] : []),
+      ...(showGuests && featureOn('virtual') ? [['vms', 'VMs', d.guests.length || null, () => <GuestsCard dev={dev} d={d} back={back} />] as [string, Kid, number | null, () => Kid]] : []),
       ...(virtual ? [] : [['hardware', 'Hardware', hwCount || null, () => <>
         <div className="grid two hw"><CpuCard dev={dev} d={d} back={back} /><MemoryCard dev={dev} d={d} back={back} /></div>
         <StorageCard dev={dev} d={d} back={back} />
@@ -502,9 +506,9 @@ export default function Device({ id, q: qs }: { id: number; q: URLSearchParams }
             { label: 'Part', get: r => nz(r.manufacturer, r.model) },
             { label: 'Size', get: r => r.capacity || '' },
             { label: 'Connection', get: r => nz(r.interface, r.form_factor) },
-            { label: 'Serial', get: r => <span className="mono">{r.serial || ''}</span> },
+            { label: 'Serial', get: r => <span className="mono">{r.serial || ''}</span>, opt: true },
             { label: 'Qty', get: r => r.quantity },
-            { label: 'Health', get: r => r.health || '' },
+            { label: 'Health', get: r => r.health || '', opt: true },
             { label: '', nosort: true, get: r => <div className="row-actions"><Small label="Edit" onClick={() => editEntity('components', r, back)} /><Small label="To spares" onClick={() => uninstallDialog(r, back)} /><Small label="Delete" cls="ghost-danger" onClick={() => deletePart(r, back)} /></div> },
           ]} /></Card>
         <Card title="Expansion & other slots" actions={<Small label="+ Add" onClick={() => editEntity('device_slots', { ...preset, total: 1, _kind: 'PCIe slots' }, back)} />}>
@@ -526,17 +530,17 @@ export default function Device({ id, q: qs }: { id: number; q: URLSearchParams }
         <Card title="Cables & connections" actions={<Small label="+ Add" onClick={() => editEntity('connections', { a_device_id: id }, back)} />}>
           <ConnTable rows={d.connections} after={back} perspective={id} /></Card>
       </>],
-      ...(d.machine || tabReq.t === 'health' ? [['health', 'Health', null,
+      ...(featureOn('admin') && (d.machine || tabReq.t === 'health') ? [['health', 'Health', null,
         () => <HealthTab deviceId={id} after={back} />] as [string, Kid, number | null, () => Kid]] : []),
-      ...(d.docker || tabReq.t === 'containers' ? [['containers', 'Containers', d.docker ? d.docker.total : null,
+      ...(featureOn('admin') && (d.docker || tabReq.t === 'containers') ? [['containers', 'Containers', d.docker ? d.docker.total : null,
         () => <ContainersTab deviceId={id} host={(mainIface?.ip || '').split('/')[0]} after={back} />] as [string, Kid, number | null, () => Kid]] : []),
       ['logins', 'Logins', d.credentials.length || null, () => <Card title="Logins" actions={<Small label="+ Add" onClick={actions.addLogin} />}><CredTable rows={d.credentials} after={back} /></Card>],
-      ['actions', 'Actions', d.actions.length || null, () => <>
-        <Card title="Actions" actions={<Small label="+ Add" onClick={() => editAction({ device_id: id }, back)} />}>
+      ...(featureOn('admin') || featureOn('monitoring') ? [[featureOn('admin') ? 'actions' : 'online', featureOn('admin') ? 'Actions' : 'Online', featureOn('admin') ? d.actions.length || null : null, () => <>
+        {featureOn('admin') ? <Card title="Actions" actions={<Small label="+ Add" onClick={() => editAction({ device_id: id }, back)} />}>
           {d.actions.length ? <ActionsTable rows={d.actions} after={back} showDevice={false} /> : <div>
             <p className="muted">Commands you send to this device with one click. Start from an example:</p>
-            <ActionExamples preset={{ device_id: id }} after={back} /></div>}</Card>
-        <Card title="Online" actions={<><Small label="⟳ Check now" onClick={check} />{d.can_wake ? <Small label="⏻ Wake" onClick={() => wakeDevice(id, dev.name)} /> : null}</>}>
+            <ActionExamples preset={{ device_id: id }} after={back} /></div>}</Card> : null}
+        {featureOn('monitoring') ? <Card title="Online" actions={<><Small label="⟳ Check now" onClick={check} />{d.can_wake ? <Small label="⏻ Wake" onClick={() => wakeDevice(id, dev.name)} /> : null}</>}>
           {on.address ? <div>
             <Table rows={[{ ...on, label: 'main', id: 'main' }, ...on.others.map((o, i) => ({ ...o, id: 'o' + i }))]} cols={[
               { label: 'Address', get: r => <span><span className="mono">{r.address}</span>{r.label ? <span className="muted small">{` ${r.label}`}</span> : null}</span> },
@@ -554,8 +558,8 @@ export default function Device({ id, q: qs }: { id: number; q: URLSearchParams }
             ]} /> : null}
             {['off', 'unwatched'].includes(on.state) ? <p className="muted small">{onlineTitle(on)}.</p> : null}
           </div> : <div className="empty">Add an IP address on the Network tab, and HaRM checks whether it answers.</div>}
-        </Card>
-      </>],
+        </Card> : null}
+      </>] as [string, Kid, number | null, () => Kid]] : []),
     ]} />
   </>;
 }

@@ -2,11 +2,13 @@
 import { useEffect, useState } from 'react';
 import { GET } from '../api/client';
 import { S } from '../lib/state';
-import { genPassword, type Row } from '../lib/util';
+import { fmtWhen, genPassword, type Row } from '../lib/util';
 import { copy, modal } from '../ui/overlay';
 import { A, Btn, Card, HelpLink, MenuButton, PageHead, Table } from '../ui/bits';
 import { exportBitwarden, importBitwarden } from '../dialogs/later';
 import { ConnTable, CredTable } from '../ui/tables';
+import { AuditTarget, auditWord } from '../lib/audit';
+import { pageOn } from '../lib/features';
 import { editCredential, editEntity } from '../lib/forms';
 import { revealCredential } from '../dialogs/credential';
 import { Pending, cleanHash, useLoad } from '../app/router';
@@ -15,11 +17,11 @@ export function Connections() {
   const q = useLoad(() => GET('/connections'));
   if (!q.data) return <Pending q={q} />;
   return <>
-    <PageHead title="Connections" sub="Cables and links between devices: network, storage, power, console.">
+    <PageHead title="Cables" sub="Cables and links between devices: network, storage, power, console.">
       <a className="button" href="/api/export/connections.csv">Export CSV</a>
-      <Btn label="+ Add connection" onClick={() => editEntity('connections', {})} cls="primary" />
+      <Btn label="+ Add cable" onClick={() => editEntity('connections', {})} cls="primary" />
     </PageHead>
-    <Card title="All connections"><ConnTable rows={q.data} /></Card>
+    <Card title="All cables"><ConnTable rows={q.data} /></Card>
   </>;
 }
 
@@ -62,11 +64,11 @@ export function Audit() {
   const q = useLoad(() => GET('/audit?limit=1000'));
   if (!q.data) return <Pending q={q} />;
   return <>
-    <PageHead title="Audit Log" sub="Every change, login, export and secret reveal." />
+    <PageHead title="Audit log" sub="Every change, login, export and secret reveal." />
     <Card title="Last 1000 events"><Table rows={q.data} cols={[
-      { label: 'Time (UTC)', get: r => <span className="mono small">{r.ts}</span> },
-      { label: 'Action', get: r => <b className={/fail/.test(r.action) ? 'bad-text' : ''}>{r.action}</b> },
-      { label: 'Entity', get: r => r.entity ? `${r.entity}${r.entity_id ? ' #' + r.entity_id : ''}` : '' },
+      { label: 'Time', get: r => <span className="mono small" title={`${r.ts} UTC`}>{fmtWhen(r.ts, true)}</span>, sort: r => r.ts },
+      { label: 'What', get: r => <b className={/fail/.test(r.action) ? 'bad-text' : ''}>{auditWord(r.action)}</b> },
+      { label: 'On', get: r => r.entity ? <AuditTarget r={r} /> : '' },
       { label: 'Detail', get: r => r.detail || '' },
       { label: 'IP', get: r => <span className="mono small">{r.ip || ''}</span> },
     ]} /></Card>
@@ -74,7 +76,7 @@ export function Audit() {
 }
 
 export function Search({ q: text }: { q: string }) {
-  const q = useLoad(() => text ? GET<Row[]>('/search?q=' + encodeURIComponent(text)) : Promise.resolve([] as Row[]));
+  const q = useLoad(() => text ? GET<Row[]>('/search?q=' + encodeURIComponent(text)).then(r => r.filter(x => pageOn(x.link))) : Promise.resolve([] as Row[]));
   // One match opens it directly, in place of the search, so "Back to" skips the search too.
   const only = q.data?.length === 1 ? q.data[0].link : null;
   useEffect(() => {

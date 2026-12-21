@@ -18,6 +18,7 @@ import { Pending, useLoad } from '../app/router';
 import { UpdateButton } from '../dialogs/update';
 import { ShortcutsList } from './Help';
 import { NAV_GROUPS } from '../app/Shell';
+import { FeaturePicker, on as featureOn, pageOn } from '../lib/features';
 import { locDescendants, locPath } from '../lib/lookups';
 import { asset } from '../lib/util';
 
@@ -27,7 +28,7 @@ function AppearanceCard() {
   const p = themePrefs();
   const scheme = document.documentElement.dataset.theme || 'dark';
   return (
-    <Card title="Appearance"><div>
+    <Card title="Theme"><div>
       <div className="theme-picks">{Object.entries(THEMES).filter(([k]) => themeUnlocked(k)).map(([k, t]) => (
         <button key={k} type="button" className={'theme-pick' + (p.theme === k ? ' on' : '')} aria-pressed={p.theme === k} onClick={() => { applyTheme(k); redraw(n => n + 1); }}>
           <img src={asset(t.icon)} alt="" /><span><b>{t.name}</b><small>{t.blurb}</small>
@@ -86,7 +87,7 @@ function MenuCard() {
   return (
     <Card title="Menu"><div>
       <p className="muted small">{`Untick pages you don’t use to shorten the sidebar on this ${deviceWord()}. They still open from search and links.`}</p>
-      <div className="menu-picks">{NAV_GROUPS.flatMap(([, items]) => items).filter(([k]) => k !== 'settings').map(([k, label]) => (
+      <div className="menu-picks">{NAV_GROUPS.flatMap(([, items]) => items).filter(([k]) => k !== 'settings' && pageOn(k)).map(([k, label]) => (
         <label key={k} className="check"><input type="checkbox" checked={!hide.includes(k)} onChange={e => flip(k, e.target.checked)} /><span>{label}</span></label>
       ))}</div>
     </div></Card>
@@ -107,7 +108,7 @@ function WallCard({ app }: { app: Row }) {
 }
 
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'JPY', 'CNY', 'INR', 'SGD', 'HKD', 'BRL', 'MXN', 'ZAR'];
-const START_PAGES: [string, string][] = [['dashboard', 'Home'], ['status', 'Status'], ['devices', 'Devices'], ['tasks', 'Tasks & notes'], ['racks', 'Racks & storage'], ['last', 'Where I left off']];
+const START_PAGES: [string, string][] = [['dashboard', 'Home'], ['status', 'Status'], ['devices', 'Devices'], ['tasks', 'Tasks & issues'], ['racks', 'Racks & storage'], ['last', 'Where I left off']];
 
 /* Settings for everyone, on every device: currency and the first page. */
 function EveryoneCard({ app, save }: { app: Row; save: (c: Row) => Promise<void> }) {
@@ -121,12 +122,12 @@ function EveryoneCard({ app, save }: { app: Row; save: (c: Row) => Promise<void>
         <small className="muted">{`Prices and values show as ${money(1234.5)}. Amounts already saved aren’t converted.`}</small></label>
       <label className="disc-field"><span>Start on</span>
         <select aria-label="Start page" value={app.start_page} onChange={e => save({ start_page: e.target.value })}>
-          {START_PAGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          {START_PAGES.filter(([k]) => pageOn(k) || k === app.start_page).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         <small className="muted">The page HaRM opens on. A wall display might start on Status.</small></label>
       <label className="disc-field"><span>Name of this HaRM</span>
         <input aria-label="Name of this HaRM" defaultValue={app.site_name} maxLength={40} placeholder="Garage lab" onBlur={e => { if (e.target.value.trim() !== (app.site_name || '')) save({ site_name: e.target.value }); }} />
         <small className="muted">Shown on the lock screen, in the menu and in the browser tab, to tell more than one HaRM apart.</small></label>
-      <NewItemDefaults app={app} save={save} />
+      {featureOn('places') ? <NewItemDefaults app={app} save={save} /> : null}
     </div></Card>
   );
 }
@@ -160,6 +161,19 @@ const minutesWord = (m: number) => m % 1440 === 0 ? `${m / 1440} day${m === 1440
 const withCurrent = (list: [number, string][], v: number, word: (n: number) => string): [number, string][] =>
   list.some(([n]) => n === v) ? list : [...list.slice(0, -1), [v, word(v)], ...list.slice(-1)];
 
+/* #/settings?s=features opens the page at that group, once it has drawn. */
+function useSectionLink(s: string | null) {
+  useEffect(() => {
+    if (!s) return;
+    let tries = 0;
+    const t = setInterval(() => {
+      const el = document.getElementById(`set-${s}`);
+      if (el || ++tries > 20) { clearInterval(t); el?.scrollIntoView({ block: 'start' }); }
+    }, 100);
+    return () => clearInterval(t);
+  }, [s]);
+}
+
 /* The settings page's filter box: hides cards that don't mention what's typed. */
 function useSettingsFilter(text: string) {
   useEffect(() => {
@@ -177,8 +191,8 @@ function useSettingsFilter(text: string) {
   });
 }
 
-function Group({ title, children }: { title: string; children: Kid }) {
-  return <><h2 className="settings-group">{title}</h2><div className="grid two">{children}</div></>;
+function Group({ title, id, children }: { title: string; id?: string; children: Kid }) {
+  return <><h2 className="settings-group" id={id ? `set-${id}` : undefined}>{title}</h2><div className="grid two">{children}</div></>;
 }
 
 /* Settings > About: an opt-in check for a newer release on GitHub. */
@@ -247,9 +261,10 @@ function HelpCard({ runsOn }: { runsOn: string }) {
 
 const ENTS = ['devices', 'components', 'racks', 'locations', 'networks', 'interfaces', 'services', 'connections', 'device_slots', 'credentials'];
 
-export default function Settings() {
+export default function Settings({ s = null }: { s?: string | null }) {
   const [find, setFind] = useState('');
   useSettingsFilter(find);
+  useSectionLink(s);
   const q = useLoad(async () => {
     const [auth, caps, app, alerts, netwatch, backupCopy] = await Promise.all([api('GET', '/auth/status'), GET('/meta/capabilities'),
       GET('/settings/app').catch(() => ({})), GET('/alerts').catch(() => ({})), GET('/netwatch').catch(() => ({})), GET('/backup-copy').catch(() => ({}))]);
@@ -288,7 +303,13 @@ export default function Settings() {
       <input type="search" className="settings-find" placeholder="Find a setting…" aria-label="Find a setting" value={find} onChange={e => setFind(e.target.value)} />
     </PageHead>
     <div className="settings-groups">
-    <Group title="Appearance"><AppearanceCard /><ComfortCard /><EveryoneCard app={app} save={saveApp} /><MenuCard /><WallCard app={app} /></Group>
+    <Group title="Features" id="features">
+      <Card title="What HaRM does for you" cls="span-all"><div>
+        <p className="muted small">Turn off what you don’t use, for everyone using this HaRM. It leaves the menu, Home, + New and search, and its background checks stop. Nothing is deleted: turn it back on and everything is there.</p>
+        <FeaturePicker />
+      </div></Card>
+    </Group>
+    <Group title="Appearance" id="appearance"><AppearanceCard /><ComfortCard /><EveryoneCard app={app} save={saveApp} /><MenuCard /><WallCard app={app} /></Group>
     <Group title="Locking and security">
       <Card title="Locking"><div>
         <p>{`${app.idle_minutes ? `Locked after ${IDLE.find(([m]) => m === app.idle_minutes)?.[1] ?? minutesWord(app.idle_minutes)} without use` : 'Locked when you lock it'}, after ${SESSION.find(([h]) => h === app.session_hours)?.[1] ?? `${app.session_hours} hours`} in any case, and whenever the HaRM server restarts. Unlocking needs your master password${auth.totp_enabled ? ' and a 2FA code' : ''}.`}</p>
@@ -361,8 +382,8 @@ export default function Settings() {
         <p><a className="button" href="#/help?s=mobile">How scanning works</a></p>
       </div></Card>
     </Group>
-    <Group title="Status and actions">
-      <Card title="Online checks"><div>
+    <Group title="Status and actions" id="status">
+      {featureOn('monitoring') ? <><Card title="Online checks"><div>
         <p>HaRM checks whether each hooked-up device answers on its addresses, and shows it on the <A href="#/status">Status</A> page.</p>
         <label className="disc-field"><span>Check</span><select aria-label="Check every" value={cur} onChange={e => saveApp({ status_interval: +e.target.value })}>
           {[[1, 'Every minute'], [2, 'Every 2 minutes'], [5, 'Every 5 minutes'], [10, 'Every 10 minutes'], [15, 'Every 15 minutes'],
@@ -380,9 +401,9 @@ export default function Settings() {
             <span className="muted">{timeAgo(r.at)}</span>{r.error ? <div className="bad-text">{r.error}</div> : null}</li>
         ))}</ul> : null}
         <p className="muted small">Alerts are sent while HaRM is locked too, so their passwords are kept encrypted with a key of their own (alerts.key in HaRM’s data folder), not with your master password.</p>
-      </div></Card>
-      <MaintenanceCard app={app} save={saveApp} />
-      <Card title="New devices on the network"><div>
+      </div></Card></> : null}
+      {featureOn('admin') ? <MaintenanceCard app={app} save={saveApp} /> : null}
+      {featureOn('network') ? <Card title="New devices on the network"><div>
         {n.enabled ? <p><span className="badge ok">On</span>{` Watching ${netNames.join(', ')} every ${n.interval >= 60 ? `${n.interval / 60} hour${n.interval > 60 ? 's' : ''}` : `${n.interval} minutes`}.`}
           {n.last_scan ? <span className="muted small">{` Last scan ${timeAgo(n.last_scan)}.`}</span> : null}</p>
           : <p><span className="badge muted">Off</span> Scan the networks you pick now and then, and list (or alert about) any device HaRM doesn’t know. Leave the guest Wi-Fi out.</p>}
@@ -395,11 +416,11 @@ export default function Settings() {
             catch (e) { toast((e as Error).message, 'bad'); }
             back();
           }} /> : null}</div>
-      </div></Card>
-      <Card title="Actions"><div>
+      </div></Card> : null}
+      {featureOn('admin') ? <Card title="Actions"><div>
         <p>Saved commands HaRM sends to your devices over SSH with one click. They use the logins in your Vault, so they only run while HaRM is unlocked.</p>
         <a className="button" href="#/actions">⚡ Actions</a>
-      </div></Card>
+      </div></Card> : null}
     </Group>
     <Group title="AI Assist">
       <Card title="AI features"><div>

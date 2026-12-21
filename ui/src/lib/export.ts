@@ -1,4 +1,4 @@
-/* Export & Share: devices as Markdown (for a person or an AI chat) and as a spreadsheet. */
+/* Export & share: devices as Markdown (for a person or an AI chat) and as a spreadsheet. */
 import { money, nz, type Row } from './util';
 
 export const EXPORT_SECTIONS: [string, string, boolean][] = [

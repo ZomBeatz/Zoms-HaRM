@@ -1,4 +1,4 @@
-/* Racks & Storage: every holder, and a rack's front and rear with what's in each unit. */
+/* Racks & storage: every holder, and a rack's front and rear with what's in each unit. */
 import { useState } from 'react';
 import { api, GET, loadLookups } from '../api/client';
 import { S, aiOn } from '../lib/state';
@@ -6,6 +6,7 @@ import { locPath } from '../lib/lookups';
 import { badgeClass, nz, type Row } from '../lib/util';
 import { modal, toast } from '../ui/overlay';
 import { A, Badge, Bar, Btn, Card, Dot, HelpLink, MenuButton, PageHead, Small, Table } from '../ui/bits';
+import { onlineCell } from '../lib/status';
 import { StatusSelect } from '../ui/tables';
 import { deleteEntity, editEntity } from '../lib/forms';
 import { JournalCard } from '../lib/notes';
@@ -43,7 +44,7 @@ export function Racks() {
   const q = useLoad(() => GET<Row[]>('/racks'));
   if (!q.data) return <Pending q={q} />;
   return <>
-    <PageHead title="Racks & Storage" sub="Racks, cabinets, shelves, bins, totes and piles: anything that holds hardware.">
+    <PageHead title="Racks & storage" sub="Racks, cabinets, shelves, bins, totes and piles: anything that holds hardware.">
       <HelpLink s="piles" />
       <Btn label="+ Add holder" onClick={() => editEntity('racks', { kind: 'Rack', height_u: 42 }, r => { location.hash = `#/racks/${r.id}`; })} cls="primary" />
     </PageHead>
@@ -161,8 +162,8 @@ export function Rack({ id }: { id: number }) {
     <Card title={rack.height_u ? 'In this holder without a U position' : 'Devices here'}
       actions={<Small label="+ Device" onClick={() => editEntity('devices', { rack_id: id, location_id: rack.location_id, status: 'Active', full_depth: true }, back)} />}>
       <Table rows={rack.height_u ? unplaced : devices} empty="None." cols={[
-        { label: '', get: r => <Dot on={r.connected} />, cls: 'narrow' },
         { label: 'Device', get: r => <A href={`#/devices/${r.id}`}>{r.name}</A> },
+        { label: 'Online', get: r => onlineCell(r._online), sort: r => r._online || '', opt: true },
         { label: 'Type', get: r => r.device_type || '' },
         { label: 'Status', get: r => <StatusSelect dev={r} after={back} />, sort: r => r.status },
         { label: 'Position', get: r => r.position || '' },

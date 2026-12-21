@@ -86,11 +86,11 @@ export const ROUTES: [RegExp, Render][] = [
   [/^\/builds\/(\d+)$/, m => <Build id={+m[1]} />],
   [/^\/library$/, () => <Library />],
   [/^\/export$/, (_m, q) => <Export q={q} />],
-  [/^\/tasks$/, () => <Tasks />],
+  [/^\/tasks$/, (_m, q) => <Tasks add={q.get('add') === '1'} />],
   [/^\/scan-part$/, () => <ScanPart />],
   [/^\/help$/, (_m, q) => <Help section={q.get('s')} />],
   [/^\/vault$/, (_m, q) => <Vault q={q} />],
   [/^\/audit$/, () => <Audit />],
-  [/^\/settings$/, () => <Settings />],
+  [/^\/settings$/, (_m, q) => <Settings s={q.get('s')} />],
   [/^\/search$/, (_m, q) => <Search q={q.get('q') || ''} />],
 ];

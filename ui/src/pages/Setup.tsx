@@ -8,6 +8,7 @@ import { toast } from '../ui/overlay';
 import { A, Btn, Card, PageHead, type Kid } from '../ui/bits';
 import { FormCtl, QuickForm, type Field, type Vals } from '../ui/form';
 import { LABELS, rackPicked } from '../lib/forms';
+import { FeaturePicker, on as featureOn, type Feature } from '../lib/features';
 
 function WizList<T extends Row>({ rows, fmt, empty }: { rows: T[]; fmt: (r: T) => Kid; empty: string }) {
   return rows.length ? <div className="wiz-list"><h4>{`Added so far (${rows.length})`}</h4><ul className="plain">{rows.map((r, i) => <li key={r.id ?? i}>{fmt(r)}</li>)}</ul></div>
@@ -32,12 +33,15 @@ function useQuick(entity: string, fields: Field[], rec: () => Row, onAdded: (r: 
 const Box = ({ t, s }: { t: string; s: string }) => <div className="wd-box"><b>{t}</b><span>{s}</span></div>;
 const Arrow = ({ c = '→' }: { c?: string }) => <span className="wd-arrow">{c}</span>;
 
-function Welcome() {
+function Welcome({ redraw }: { redraw: () => void }) {
   return <>
     <h2>Welcome to HaRM</h2>
-    <p>HaRM keeps track of every piece of hardware you own: where it is, what’s inside it, how it’s networked, and how to log in to it. This guide sets up the basics. Skip anything you like and come back later from Help &gt; Setup guide.</p>
+    <p>HaRM keeps your home lab in one place: what’s online, what needs an update, how to sign in to each machine, and every piece of hardware you own. This guide sets up the basics. Skip anything you like and come back later from Help &gt; Setup guide.</p>
+    <h4>What will you use HaRM for?</h4>
+    <p className="muted small">Pick one, or tick just what you want. HaRM leaves the rest out of the way, and you can change it any time in Settings &gt; Features.</p>
+    <FeaturePicker compact onChange={redraw} />
     <h4>How things fit together</h4>
-    <div className="wiz-diagram"><Box t="Location" s="House > Basement" /><Arrow /><Box t="Holder" s="Rack A · Shelf 2 · a pile" /><Arrow /><Box t="Device" s="truenas, sw-core" /><Arrow /><Box t="Parts" s="drives, RAM, NICs" /></div>
+    {featureOn('places') ? <div className="wiz-diagram"><Box t="Location" s="House > Basement" /><Arrow /><Box t="Holder" s="Rack A · Shelf 2 · a pile" /><Arrow /><Box t="Device" s="truenas, sw-core" />{featureOn('parts') ? <><Arrow /><Box t="Parts" s="drives, RAM, NICs" /></> : null}</div> : null}
     <div className="wiz-diagram"><Box t="Network" s="Servers · VLAN 10" /><Arrow c="↔" /><Box t="Interface" s="eno1 · 10.0.10.20" /><Arrow c="+" /><Box t="Services & logins" s="TrueNAS UI · admin" /></div>
     <ul>
       <li>Only a name is required anywhere. Fill in more whenever you like.</li>
@@ -154,18 +158,20 @@ function Done() {
   </>;
 }
 
-const WIZ: { title: string; optional?: boolean; Step: (p: { redraw: () => void }) => React.ReactNode }[] = [
+const ALL_STEPS: { title: string; optional?: boolean; f?: Feature; Step: (p: { redraw: () => void }) => React.ReactNode }[] = [
   { title: 'Welcome', Step: Welcome },
-  { title: 'Locations', Step: Locations },
-  { title: 'Racks, shelves & piles', Step: Holders },
-  { title: 'Networks', optional: true, Step: Networks },
+  { title: 'Locations', f: 'places', Step: Locations },
+  { title: 'Racks, shelves & piles', f: 'places', Step: Holders },
+  { title: 'Networks', optional: true, f: 'network', Step: Networks },
   { title: 'Devices', Step: Devices },
   { title: 'Security & phone', Step: Security },
   { title: 'Done', Step: Done },
 ];
 
 export default function Setup() {
-  const [step, setStep] = useState(() => Math.max(0, Math.min(+(prefGet('harm-wiz-step') || 0) || 0, WIZ.length - 1)));
+  const WIZ = ALL_STEPS.filter(w => !w.f || featureOn(w.f));  // Settings > Features, also chosen on the first step
+  const [rawStep, setStep] = useState(() => Math.max(0, Math.min(+(prefGet('harm-wiz-step') || 0) || 0, WIZ.length - 1)));
+  const step = Math.min(rawStep, WIZ.length - 1);
   const [, setN] = useState(0);
   const goto = (n: number) => { prefSet('harm-wiz-step', String(n)); setStep(n); window.scrollTo(0, 0); };
   const last = step === WIZ.length - 1;

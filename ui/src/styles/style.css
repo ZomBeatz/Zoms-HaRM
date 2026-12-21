@@ -134,7 +134,7 @@ body { padding-top: var(--top-offset); }
 .onboarding ol { margin: 8px 0 0; padding-left: 20px; line-height: 1.9; }
 .onboarding h3 { color: var(--accent); }
 
-.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 12px; margin-bottom: 18px; }
 .stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; color: var(--text); }
 .stat:hover { border-color: var(--accent); text-decoration: none; }
 .stat-n { font-size: 26px; font-weight: 700; }
@@ -1176,3 +1176,20 @@ button.demo-choice.primary, button.demo-choice.primary:hover, button.demo-choice
 @media print { .tour { display: none; } }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .vnc-demo { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+/* Settings > Features and the setup guide's first step: quick choices, then a switch per feature. */
+.card.span-all { grid-column: 1 / -1; }
+.feature-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 4px 0 14px; }
+.feature-preset { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; padding: 10px 12px;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); white-space: normal; height: auto; }
+.feature-preset span { font-size: 12px; color: var(--muted); font-weight: 400; line-height: 1.35; }
+.feature-preset.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.feature-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 4px 20px; }
+.feature-group { border: 0; padding: 0; margin: 0; min-width: 0; }
+.feature-group legend { font-weight: 700; font-size: 13px; padding: 0; margin-bottom: 2px; }
+label.check.feature-pick { align-items: flex-start; padding-top: 10px; }
+label.check.feature-pick input { margin-top: 3px; }
+.feature-pick > span { display: flex; flex-direction: column; gap: 1px; }
+.feature-off h3 { margin-top: 0; }
+label.check.feature-pick input { flex-shrink: 0; }
+h2.settings-group { scroll-margin-top: 72px; }

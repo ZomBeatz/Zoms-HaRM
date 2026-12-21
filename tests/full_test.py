@@ -840,7 +840,7 @@ Let me know if you need anything else!"""
     def _():
         assert c.call("GET", "/settings/app") == {"status_interval": 5, "update_check": False, "ai_enabled": True, "currency": "USD",
                                                    "idle_minutes": 30, "session_hours": 12, "backup_keep": 14, "start_page": "dashboard",
-                                                   "site_name": "", "auto_log": True, "terminal": True, "bg_checks": False, "bg_hours": 6, "pve_backup_days": 2, "password_days": 365,
+                                                   "site_name": "", "auto_log": True, "terminal": True, "bg_checks": False, "bg_hours": 6, "pve_backup_days": 2, "password_days": 365, "features_off": [],
                                                    "part_location_id": None, "part_rack_id": None,
                                                    "device_location_id": None, "device_rack_id": None}
         c.call("POST", "/settings/app", {"status_interval": 7}, expect=400)
@@ -1379,6 +1379,38 @@ Let me know if you need anything else!"""
         assert all(x["status"] != "Installed" or x["device_id"] != did for x in c.call("GET", "/components"))
         assert c.call("GET", f"/notes?entity=devices&entity_id={did}") == []
         assert c.call("GET", f"/devices/{did}", expect=404)
+
+    @test("Settings > Features: turned-off areas are saved for everyone, in a fixed order")
+    def _():
+        r = c.call("POST", "/settings/app", {"features_off": ["builder", "parts", "builder"]})
+        assert r["features_off"] == ["parts", "builder"], r["features_off"]
+        assert c.call("GET", "/meta/capabilities")["features_off"] == ["parts", "builder"]
+        c.call("POST", "/settings/app", {"features_off": ["vault"]}, expect=400)
+        c.call("POST", "/settings/app", {"features_off": "parts"}, expect=400)
+        assert c.call("POST", "/settings/app", {"features_off": []})["features_off"] == []
+
+    @test("device lists get each device's online state")
+    def _():
+        on = c.call("GET", "/devices/online")
+        with_ip = [d for d in c.call("GET", "/devices") if d["ips"]]
+        assert with_ip and all(str(d["id"]) in on for d in with_ip), (on, [d["id"] for d in with_ip])
+        assert set(on.values()) <= {"up", "down", "unknown", "unwatched", "off", "no-address"}, on
+
+    @test("a page address typed without # opens that page")
+    def _():
+        import http.client
+        for path, want in (("/status", "/#/status"), ("/devices/12?tab=health", "/#/devices/12?tab=health"), ("/settings/", "/#/settings")):
+            h = http.client.HTTPConnection("127.0.0.1", PORT, timeout=10)
+            h.request("GET", path)
+            r = h.getresponse()
+            assert r.status == 302 and r.getheader("Location") == want, (path, r.status, r.getheader("Location"))
+            h.close()
+        for path in ("/api/nothing-here", "/static/nope.js", "/a/b/c", "/devices/12/x"):
+            h = http.client.HTTPConnection("127.0.0.1", PORT, timeout=10)
+            h.request("GET", path)
+            r = h.getresponse()
+            assert r.status in (401, 404), (path, r.status)
+            h.close()
 
     @test("deleting a device with its parts leaves nothing in Components")
     def _():

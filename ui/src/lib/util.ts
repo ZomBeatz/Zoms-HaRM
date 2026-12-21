@@ -50,6 +50,18 @@ export const fmtBytes = (n: number | null | undefined) => {
 export const fmtMs = (ms: number | null | undefined) => ms == null ? '' : ms < 1 ? 'under 1 ms' : `${Math.round(ms)} ms`;
 /* The server's timestamps are UTC without a zone ("2026-10-31 14:30:00"); a few carry one ("…T14:30:00+00:00"). */
 export const utcDate = (ts: string) => { const t = String(ts).replace(' ', 'T'); return new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(t) ? t : t + 'Z'); };
+/* A saved moment (UTC in the database) as a local date and time: "2026-12-21 1:55 PM". */
+export const fmtWhen = (ts: string | null | undefined, seconds = false) => {
+  if (!ts) return '';
+  const d = utcDate(ts);
+  if (isNaN(+d)) return String(ts);
+  return `${fmtLocalDay(d)} ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: seconds ? '2-digit' : undefined,
+    hour12: FMT.clock === 'auto' ? undefined : FMT.clock === '12' })}`;
+};
+/* Logins a Linux machine itself knows (SSH, OS accounts…): HaRM can change those on the machine.
+ * Not web pages, BMCs (iDRAC, iLO), keys, Wi-Fi or databases. */
+export const canChangeOnMachine = (c: Row) => !!c.username && !!(c.has_password ?? true)
+  && !/web|ipmi|bmc|idrac|ilo|snmp|api|wi-?fi|psk|database|vpn|recovery|encryption/i.test(c.kind || '');
 export const clock = (ts: string) => utcDate(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: FMT.clock === 'auto' ? undefined : FMT.clock === '12' });
 
 export function timeAgo(ts: string | null | undefined, now = Date.now()) {

@@ -19,8 +19,8 @@ import { look } from '../lib/look';
 /* Sidebar: everyday pages first, the rest folded under “More”. */
 export const NAV_GROUPS: [string | null, [string, string, string][]][] = [
   [null, [['dashboard', 'Home', '◧'], ['status', 'Status', '📶'], ['services', 'Services', '⊞'], ['maintenance', 'Maintenance', '🛠'], ['tasks', 'Tasks & Notes', '☑']]],
-  ['Inventory', [['devices', 'Devices', '▤'], ['virtual', 'Virtual & Clusters', '⧉'], ['racks', 'Racks & Storage', '▥'], ['components', 'Spare Parts', '◫'], ['builds', 'PC Builder', '⚒']]],
-  ['Network', [['networks', 'Networks & IPs', '⌗'], ['discover', 'Discover', '⌖'], ['actions', 'Actions', '⚡'], ['vault', 'Logins (Vault)', '🔑']]],
+  ['Inventory', [['devices', 'Devices', '▤'], ['virtual', 'Virtual & Clusters', '⧉'], ['racks', 'Racks & Storage', '▥'], ['components', 'Components', '◫'], ['builds', 'PC Builder', '⚒']]],
+  ['Network', [['networks', 'Networks & IPs', '⌗'], ['discover', 'Discover', '⌖'], ['actions', 'Actions', '⚡'], ['vault', 'Vault', '🔑']]],
   ['More', [['locations', 'Locations', '⌂'], ['connections', 'Cables', '⇄'], ['library', 'Parts Library', '▦'],
     ['export', 'Export & Share', '⇪'], ['audit', 'Audit log', '📜'], ['settings', 'Settings', '⚙'], ['help', 'Help & guide', '❓']]],
 ];
@@ -114,7 +114,7 @@ function SearchBox({ q }: { q: string }) {
         onFocus={() => { if (rows.length && value.trim().length >= 2) setOpen(true); }} />
       <div className="search-pop" role="listbox" hidden={!open || !rows.length}>
         {rows.slice(0, 8).map((r, i) => (
-          <button key={i} type="button" role="option" className={'search-hit' + (i === sel ? ' on' : '')} onMouseDown={e => { e.preventDefault(); go(r.link); }}>
+          <button key={i} type="button" role="option" className={'search-hit' + (i === sel ? ' on' : '')} aria-selected={i === sel} onMouseDown={e => { e.preventDefault(); go(r.link); }}>
             <span className="badge muted">{r.kind}</span><span className="sh-main"><b>{r.label}</b>{r.sub ? <span className="muted small">{r.sub}</span> : null}</span>
           </button>
         ))}
@@ -150,7 +150,7 @@ function QuickAdd() {
         {aiOn() ? item('🤖 AI Assist: photos → inventory', () => aiAssist()) : null}
         <div className="qa-group">Add</div>
         {item('▤ Device', () => editEntity('devices', { status: 'Active' }, toDevice))}
-        {item('◫ Spare part', () => editEntity('components', { status: 'In Stock', quantity: 1 }))}
+        {item('◫ Component', () => editEntity('components', { status: 'In Stock', quantity: 1 }))}
         {item('🔑 Login', () => editCredential({}))}
         {item('⌗ Network', () => editEntity('networks', {}))}
         {item('▥ Rack / shelf / pile', () => editEntity('racks', { kind: 'Shelf' }))}

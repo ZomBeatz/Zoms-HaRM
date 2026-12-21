@@ -1,22 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.3.5
 
-**Easier to read and to get around, and a more honest demo.**
+**Clearer names, easier to read, and a shorter list of what needs you.**
 
-- **Easier to read:** grey text is darker in light mode and lighter in dark mode, so it passes contrast, and links inside it are underlined.
+- **Clearer names:** the menu says Vault (not Logins (Vault)) and Components (not Spare Parts), the same as everywhere else in HaRM.
+- **Easier to read:** grey text passes contrast in light and dark mode, and links inside it are underlined.
+- **Needs attention on Home:** it shows the 6 most urgent things with Show more, groups many of one kind into one row, and its "Look" pills no longer look like buttons.
 - **Failing drives show in the bay map:** the bay turns red with ⚠ Failing, and screen readers hear it too.
-- **Keyboard:** a Skip to content link comes first, Tab stays inside an open dialog, and focus goes back where it was when it closes.
-- **The demo:** its banner no longer covers Search and + New, and What to try ticks an item only when you do it, not when the tour opens its page.
+- **Keyboard and screen readers:** a Skip to content link comes first, Tab stays inside an open dialog and focus goes back when it closes, and on/off buttons say which is on.
+- **The demo:** its banner no longer covers Search and + New, What to try ticks an item only when you do it, and the tour matches what the pages show.
+- **The login sheet** stays open while you use it, and **Keep it open 5 minutes** holds it longer.
+- **On a phone:** device tabs fade at the edge when there are more, small links are easier to tap, and the setup guide's diagram stacks.
+- **Smaller fixes:** rack views keep the device name, the first-run form has Show password, Run on machines shows the whole command, a part with no name says "Unnamed", the Containers tab counts containers, "← Back" no longer names the wrong page, and Settings shows a lock time set from outside the list.
 - Discord links use discord.zombeatzmedia.com, which opens the same ZomBeatz Discord.
-- On a phone, device tabs fade at the edge when there are more, and the open tab scrolls into view.
-- Rack views keep the device name and cut the model first.
-- The first-run and recovery forms have Show password, and "Passwords do not match" goes away as you type.
-- Run on machines shows the whole command in its results heading.
-- A spare part with no maker or model is called "Unnamed RAM" (or its kind), not "None".
-- The terminal says "Using the simpler terminal" when the browser has no WebGL2, instead of saying it can't draw.
-- Settings shows a lock time set from outside the list (like the online demo's 1 day) as it is.
-- The demo tour's Status, Drives and Spare parts steps match what the pages show.
 
 ## 0.3.4
 

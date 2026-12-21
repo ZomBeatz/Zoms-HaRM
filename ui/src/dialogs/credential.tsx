@@ -1,5 +1,5 @@
 /* Showing a saved login for a minute: password, live 2FA code, and buttons that open what it's for. */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { fmtDay, splitCode, totpNow, downloadText, type Row } from '../lib/util';
 import { copy, modal, toast, type ModalCtl } from '../ui/overlay';
@@ -40,10 +40,18 @@ function Reveal({ c, sec, m }: { c: Row; sec: Row; m: ModalCtl }) {
   const [shown, setShown] = useState(false);
   const [code, setCode] = useState<string>(sec.totp_code || '');
   const [left, setLeft] = useState(30);
+  // It closes itself after a minute untouched; using it (a click or a key) starts the minute again.
+  const [closesIn, setClosesIn] = useState(60);
+  const idle = useRef(0);
+  const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    let ticks = 0;
+    const box = root.current;  // (the dialog's own box isn't set yet when this runs)
+    const used = () => { idle.current = 0; setClosesIn(60); };
+    box?.addEventListener('pointerdown', used);
+    box?.addEventListener('keydown', used);
     const tick = async () => {
-      if (++ticks > 60) { m.close(); return; }
+      if (++idle.current > 60) { m.close(); return; }
+      setClosesIn(60 - idle.current);
       if (sec.totp_secret && window.crypto?.subtle) {
         try { setCode(await totpNow(sec.totp_secret)); } catch { /* keep the server's code */ }
         setLeft(30 - Math.floor(Date.now() / 1000) % 30);
@@ -51,10 +59,10 @@ function Reveal({ c, sec, m }: { c: Row; sec: Row; m: ModalCtl }) {
     };
     const timer = setInterval(tick, 1000);
     tick();
-    return () => clearInterval(timer);
+    return () => { clearInterval(timer); box?.removeEventListener('pointerdown', used); box?.removeEventListener('keydown', used); };
   }, []);  // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="reveal">
+    <div className="reveal" ref={root}>
       <LaunchPanel c={c} sec={sec} />
       <KV pairs={[
         ['Label', c.label],
@@ -70,7 +78,7 @@ function Reveal({ c, sec, m }: { c: Row; sec: Row; m: ModalCtl }) {
         ['Last rotated', fmtDay(c.last_rotated)],
       ]} />
       {sec.secret_notes ? <><h4>Secret notes</h4><pre className="secret-notes">{sec.secret_notes}</pre></> : null}
-      <p className="muted small">This window closes automatically after 60 seconds. Reveals are recorded in the audit log.</p>
+      <p className="muted small">{`Closes by itself after a minute without use (${closesIn} s). `}<button type="button" className="link-btn" onClick={() => { idle.current = -240; setClosesIn(300); }}>Keep it open 5 minutes</button>. Reveals are recorded in the audit log.</p>
     </div>
   );
 }

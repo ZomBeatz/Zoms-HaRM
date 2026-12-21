@@ -182,8 +182,8 @@ function ImportPreview({ r, dev, d, m, after }: { r: Row; dev: Row; d: Row; m: M
       {missing.length ? <>
         <h4>On the device, but not in this scan</h4>
         <div className="chips">{([['add', 'Add to what’s there'], ['replace', 'Replace with this scan']] as const).map(([k, l]) => (
-          <button key={k} type="button" className={'chip' + (mode === k ? ' on' : '')} onClick={() => pickMode(k)}>{l}</button>))}</div>
-        <p className="muted small">Ticked parts are deleted (they don’t go to Spare Parts). Only the kinds of parts this scan read are listed; network ports are never removed.</p>
+          <button key={k} type="button" className={'chip' + (mode === k ? ' on' : '')} aria-pressed={!!(mode === k)} onClick={() => pickMode(k)}>{l}</button>))}</div>
+        <p className="muted small">Ticked parts are deleted (they don’t go to Components). Only the kinds of parts this scan read are listed; network ports are never removed.</p>
         <div className="table-wrap"><table className="import-table"><tbody>{missing.map((c, i) => (
           <tr key={c.id} className={delOn[i] ? 'import-del' : ''}><td><input type="checkbox" aria-label="Delete" checked={delOn[i]} onChange={e => flip(setDelOn, i, e.target.checked)} /></td>
             <td>{c.category}</td><td><b>{[c.manufacturer, c.model].filter(Boolean).join(' ') || 'None'}</b></td>
@@ -221,7 +221,7 @@ function ImportSpecs({ dev, d, m, after }: { dev: Row; d: Row; m: ModalCtl; afte
   return (
     <div className="import-steps">
       <div className="chips">{[['ssh', '🔌 Over SSH'], ['local', '🖥 This computer (HaRM server)'], ['manual', '📋 Run it yourself']].map(([k, l]) => (
-        <button key={k} type="button" className={'chip' + (pane === k ? ' on' : '')} data-k={k} onClick={() => show(k)}>{l}</button>
+        <button key={k} type="button" className={'chip' + (pane === k ? ' on' : '')} aria-pressed={!!(pane === k)} data-k={k} onClick={() => show(k)}>{l}</button>
       ))}</div>
       <div hidden={pane !== 'ssh'}><SshPane dev={dev} parse={parse} setErr={setErr} /></div>
       <div hidden={pane !== 'local'}>

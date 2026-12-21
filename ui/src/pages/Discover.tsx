@@ -137,7 +137,7 @@ function Results({ st, set }: { st: Found; set: (patch: Partial<Found>) => void 
       set({ choice });
     } catch (e) { toast((e as Error).message, 'bad'); }
   };
-  const chip = (k: string, label: string) => <button key={k} type="button" className={'chip' + (st.filter === k ? ' on' : '')} onClick={() => set({ filter: k })}>{`${label} (${g[k].length})`}</button>;
+  const chip = (k: string, label: string) => <button key={k} type="button" className={'chip' + (st.filter === k ? ' on' : '')} aria-pressed={!!(st.filter === k)} onClick={() => set({ filter: k })}>{`${label} (${g[k].length})`}</button>;
   return <>
     {st.notes.map((n, i) => <div key={i} className="notice">{n}</div>)}
     {st.networks.length ? <Card title="Networks on the gateway"><Table rows={st.networks} cols={[

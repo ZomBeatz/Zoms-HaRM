@@ -34,7 +34,7 @@ const HELP: [string, string, () => Kid, { keyboard?: boolean }?][] = [
   ['start', 'Quick start', () => <L ordered items={[
     <>Run the <A href="#/setup">setup guide</A>. It adds your locations, racks/shelves, networks and first devices.</>,
     'Open a device and fill in what matters: IP addresses, services, logins, drive bays and installed parts.',
-    <>Catalog spare parts in <A href="#/components">Spare Parts</A>. On a phone, use <B>+ New &gt; Scan</B>.</>,
+    <>Catalog spare parts in <A href="#/components">Components</A>. On a phone, use <B>+ New &gt; Scan</B>.</>,
     'Use the search box at the top for anything: a name, IP, MAC, serial or part number.',
   ]} />],
   ['concepts', 'How things fit together', () => <dl className="kv help-kv">
@@ -63,9 +63,9 @@ const HELP: [string, string, () => Kid, { keyboard?: boolean }?][] = [
     <L items={['Full-depth devices block both faces. Turn that off for shallow gear like patch panels or PDUs so another device can use the other face.',
       'Faded blocks are full-depth devices seen from the other side. Striped blocks are not hooked up.', 'HaRM refuses overlapping placements and tells you which device is in the way.']} />
   </>],
-  ['parts', 'Spare parts and what fits where', () => <>
+  ['parts', 'Components and what fits where', () => <>
     <L ordered items={[
-      <>Add parts in <A href="#/components">Spare Parts</A>. Set the <B>Interface</B> (SATA III, DDR4 RDIMM, PCIe x8…) and <B>Form factor</B> (3.5", M.2 2280…).</>,
+      <>Add parts in <A href="#/components">Components</A>. Set the <B>Interface</B> (SATA III, DDR4 RDIMM, PCIe x8…) and <B>Form factor</B> (3.5", M.2 2280…).</>,
       <>On a device page, add its <B>Slots &amp; bays</B>. Each slot shows how many are used and a button listing in-stock spares that fit.</>,
       <>Click <B>Install</B> to move a part into a device (it splits a stack if you have several), and <B>Remove</B> to put it back on a shelf.</>,
     ]} />
@@ -74,7 +74,7 @@ const HELP: [string, string, () => Kid, { keyboard?: boolean }?][] = [
   </>],
   ['builder', 'PC Builder', () => <>
     <p>Plan a computer part by part, like PCPartPicker, but mixing three sources:</p>
-    <L items={[<><B>Parts library</B>: ~30,000 real parts with specs (see below).</>, <><B>My spare parts</B>: things already in your Spare Parts. Marked “Have” automatically.</>,
+    <L items={[<><B>Parts library</B>: ~30,000 real parts with specs (see below).</>, <><B>My spare parts</B>: spares already in your Components. Marked “Have” automatically.</>,
       <><B>Custom parts</B>: anything not in the library. Enter the specs you know; they’re saved for reuse.</>]} />
     <L ordered items={[
       <>Create a build in <A href="#/builds">PC Builder</A> and give it a purpose and budget.</>,
@@ -154,7 +154,7 @@ const HELP: [string, string, () => Kid, { keyboard?: boolean }?][] = [
   ['storage', 'Storage totals and sizes', () => <L items={[
     'Add drives as parts (or with Import specs). Tap a standard size such as 4 TB; anything typed like “4tb” is tidied to “4 TB” automatically.',
     <>Each device has a <B>Storage</B> card: drives grouped by size, the raw total, and a calculator for what you’d get as JBOD, RAID 0/1/5/6/10 or RAIDZ1-3, including the TiB figure most OSes display.</>,
-    'Spare Parts shows the total of the drives you’re looking at (e.g. all spares), and Home shows installed and spare totals.',
+    'Components shows the total of the drives you’re looking at (e.g. all spares), and Home shows installed and spare totals.',
     <><B>Connection</B> means how a drive plugs in (SATA, SAS, NVMe). RAID is configured on the controller, so it isn’t a connection. SAS bays accept SATA drives too.</>,
   ]} />],
   ['export', 'Export, share and PDFs', () => <>
@@ -169,7 +169,7 @@ const HELP: [string, string, () => Kid, { keyboard?: boolean }?][] = [
   ['ai', 'AI Assist: photos to inventory', () => <>
     <p>Log a pile of hardware in minutes: photograph it, let an AI identify and price it, and bring the results into HaRM. Works with any AI app (ChatGPT, Claude, Gemini…); HaRM never sends anything anywhere itself.</p>
     <L ordered items={[
-      <>Open <B>🤖 AI Assist</B> from <B>+ New</B>, Spare Parts, or a location or rack page (then everything goes there).</>,
+      <>Open <B>🤖 AI Assist</B> from <B>+ New</B>, Components, or a location or rack page (then everything goes there).</>,
       'Optionally pick where the things are and add a hint (“drives pulled from the R515s”).',
       <><B>Copy prompt</B>, paste it into your AI app and attach your photos. Turn on web search so it can find the original price and today’s used value, with sources.</>,
       <>Paste the AI’s reply into HaRM and press <B>Read reply</B>. Check the preview: fix names, set quantities, untick anything you don’t want, and use 📷 to scan a serial the AI couldn’t read.</>,

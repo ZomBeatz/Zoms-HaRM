@@ -28,12 +28,12 @@ function AppearanceCard() {
   return (
     <Card title="Appearance"><div>
       <div className="theme-picks">{Object.entries(THEMES).filter(([k]) => themeUnlocked(k)).map(([k, t]) => (
-        <button key={k} type="button" className={'theme-pick' + (p.theme === k ? ' on' : '')} onClick={() => { applyTheme(k); redraw(n => n + 1); }}>
+        <button key={k} type="button" className={'theme-pick' + (p.theme === k ? ' on' : '')} aria-pressed={p.theme === k} onClick={() => { applyTheme(k); redraw(n => n + 1); }}>
           <img src={asset(t.icon)} alt="" /><span><b>{t.name}</b><small>{t.blurb}</small>
             <span className="swatches">{t.swatches[scheme].map(c => <i key={c} style={{ background: c }} />)}</span></span>
         </button>
       ))}</div>
-      <div className="chips">{MODES.map(([k, l]) => <button key={k} type="button" className={'chip' + (p.mode === k ? ' on' : '')} onClick={() => { applyTheme(null, k); redraw(n => n + 1); }}>{l}</button>)}</div>
+      <div className="chips">{MODES.map(([k, l]) => <button key={k} type="button" className={'chip' + (p.mode === k ? ' on' : '')} aria-pressed={p.mode === k} onClick={() => { applyTheme(null, k); redraw(n => n + 1); }}>{l}</button>)}</div>
       <p className="muted small">{`Saved on this ${deviceWord()} only, so your phone and computer can each have their own. Match my ${deviceWord()} follows its light or dark setting.`}</p>
     </div></Card>
   );
@@ -42,7 +42,7 @@ function AppearanceCard() {
 /* A row of choices shown as chips (like Light / Dark). */
 function Choice<T extends string>({ label, value, options, onPick, help }: { label: string; value: T; options: [T, string][]; onPick: (v: T) => void; help?: Kid }) {
   return <div className="setting-row"><span className="setting-label">{label}</span>
-    <div className="chips">{options.map(([k, l]) => <button key={k} type="button" className={'chip' + (value === k ? ' on' : '')} onClick={() => onPick(k)}>{l}</button>)}</div>
+    <div className="chips">{options.map(([k, l]) => <button key={k} type="button" className={'chip' + (value === k ? ' on' : '')} aria-pressed={value === k} onClick={() => onPick(k)}>{l}</button>)}</div>
     {help ? <small className="muted">{help}</small> : null}</div>;
 }
 

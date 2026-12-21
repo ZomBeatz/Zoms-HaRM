@@ -34,7 +34,7 @@ export async function installDialog(comp: Row, deviceId?: number | null, after?:
 const KEEP_OUT = ['id', 'created_at', 'updated_at', 'device_name', 'location_name', 'rack_name'];
 
 /* Deletes a part outright (added by mistake, or a scan read it wrong), with Undo in the message.
-   Nothing goes to Spare Parts. */
+   Nothing goes to Components. */
 export async function deletePart(comp: Row, after?: After) {
   const name = nz(comp.manufacturer, comp.model) || comp.category;
   try { await api('DELETE', `/components/${comp.id}`); }
@@ -56,7 +56,7 @@ export function uninstallDialog(comp: Row, after?: After) {
       { k: 'rack_id', label: 'Store in (holder)', type: 'fk', entity: 'racks', none: 'None (loose in the room)', scopeBy: ['location_id'], scope: rackInLocation, onChange: rackPicked },
       { k: 'position', label: 'Spot', ph: 'Bin 2' },
     ],
-    extra: <p className="muted small">Added by mistake? <button type="button" className="link-btn" onClick={() => { m.m.close(true); deletePart(comp, after); }}>Delete it instead</button>, so it doesn’t go to Spare Parts.</p>,
+    extra: <p className="muted small">Added by mistake? <button type="button" className="link-btn" onClick={() => { m.m.close(true); deletePart(comp, after); }}>Delete it instead</button>, so it doesn’t go to Components.</p>,
     saveLabel: 'Move to spares',
     submit: async v => { await api('POST', `/components/${comp.id}/uninstall`, v); toast('Moved to spares'); },
     onDone: () => (after || rerender)(),

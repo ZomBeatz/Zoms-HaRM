@@ -1380,7 +1380,7 @@ Let me know if you need anything else!"""
         assert c.call("GET", f"/notes?entity=devices&entity_id={did}") == []
         assert c.call("GET", f"/devices/{did}", expect=404)
 
-    @test("deleting a device with its parts leaves nothing in Spare Parts")
+    @test("deleting a device with its parts leaves nothing in Components")
     def _():
         dv = c.call("POST", "/devices", {"name": "Scan mistake"})
         p1 = c.call("POST", "/components", {"category": "RAM", "model": "WRONG-1", "device_id": dv["id"], "quantity": 4})

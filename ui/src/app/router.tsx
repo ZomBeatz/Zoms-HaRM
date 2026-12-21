@@ -34,7 +34,8 @@ export function goBackOr(fallback: string) {
 export function BackLink() {
   const prev = S.hist[S.hist.length - 2];
   if (!prev) return null;
-  return <a className="back-link" href={prev.hash} onClick={e => { e.preventDefault(); history.back(); }}>{`← Back to ${prev.title || 'previous page'}`}</a>;
+  // Just "Back": the page before isn't always the parent in the breadcrumb next to it, so naming it confused.
+  return <a className="back-link" href={prev.hash} title={prev.title ? `Back to ${prev.title}` : undefined} onClick={e => { e.preventDefault(); history.back(); }}>← Back</a>;
 }
 
 export function useHash(before?: () => void) {

@@ -233,7 +233,7 @@ function FieldView({ ctl, f }: { ctl: FormCtl; f: Field }) {
         : <><label htmlFor={id}>{(f.label || '') + (f.required ? ' *' : '')}</label>{input}</>}
       {f.chips ? (
         <div className="chips field-chips" hidden={!chips || !chips.length}>
-          {(chips || []).map(c => <button key={c} type="button" className={'chip' + (chipOn(c) ? ' on' : '')} onClick={() => pick(c)}>{c}</button>)}
+          {(chips || []).map(c => <button key={c} type="button" className={'chip' + (chipOn(c) ? ' on' : '')} aria-pressed={!!(chipOn(c))} onClick={() => pick(c)}>{c}</button>)}
         </div>
       ) : null}
       {f.help ? <small>{f.help}</small> : null}

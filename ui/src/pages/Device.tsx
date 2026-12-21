@@ -404,12 +404,12 @@ export default function Device({ id, q: qs }: { id: number; q: URLSearchParams }
   const hwCount = d.components.reduce((n: number, c: Row) => n + (c.quantity || 1), 0);
   const virtual = isVirtual(dev);
   const showGuests = !virtual && (d.guests.length > 0 || /hypervisor|server|nas|mini pc|desktop|workstation/i.test(dev.device_type || ''));
-  // With parts inside, ask where they go: to Spare Parts (pulled for reuse), or deleted along with it.
+  // With parts inside, ask where they go: to Components (pulled for reuse), or deleted along with it.
   const deleteDev = async () => {
     if (!d.components.length) return deleteEntity('devices', dev, () => goBackOr('#/devices'), 'Its interfaces, services, slots and cable records will be deleted.');
     const n = d.components.reduce((a, c) => a + (c.quantity || 1), 0);
     const pick = await choose(`Delete "${dev.name}"?`, `Its interfaces, services, slots and cable records will be deleted. It has ${n} part${n === 1 ? '' : 's'} inside.`,
-      [['no', 'Cancel'], ['spares', 'Delete, parts to Spare Parts'], ['all', 'Delete it and its parts', 'danger']]);
+      [['no', 'Cancel'], ['spares', 'Delete, parts to Components'], ['all', 'Delete it and its parts', 'danger']]);
     if (pick !== 'spares' && pick !== 'all') return;
     try {
       await api('DELETE', `/devices/${id}${pick === 'all' ? '?parts=delete' : ''}`);
@@ -528,7 +528,7 @@ export default function Device({ id, q: qs }: { id: number; q: URLSearchParams }
       </>],
       ...(d.machine || tabReq.t === 'health' ? [['health', 'Health', null,
         () => <HealthTab deviceId={id} after={back} />] as [string, Kid, number | null, () => Kid]] : []),
-      ...(d.docker || tabReq.t === 'containers' ? [['containers', 'Containers', d.docker ? (d.docker.problems.length || d.docker.total) : null,
+      ...(d.docker || tabReq.t === 'containers' ? [['containers', 'Containers', d.docker ? d.docker.total : null,
         () => <ContainersTab deviceId={id} host={(mainIface?.ip || '').split('/')[0]} after={back} />] as [string, Kid, number | null, () => Kid]] : []),
       ['logins', 'Logins', d.credentials.length || null, () => <Card title="Logins" actions={<Small label="+ Add" onClick={actions.addLogin} />}><CredTable rows={d.credentials} after={back} /></Card>],
       ['actions', 'Actions', d.actions.length || null, () => <>

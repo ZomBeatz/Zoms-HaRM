@@ -100,7 +100,7 @@ export function ServiceCard({ s, board, view, after }: { s: Svc; board: Board; v
         {isWeb(s.url) ? <SvcLink s={s} cls="svc-name">{s.name}</SvcLink> : <b className="svc-name">{s.name}</b>}
         {sh.device && view.size !== 's' ? <div className="muted small"><A href={`#/devices/${s.device_id}?tab=network`}>{s.device_name}</A>{s.location_name ? ` · ${s.location_name}` : ''}</div> : null}
       </div>
-      <button type="button" className={`svc-star${s.favorite ? ' on' : ''}`} title={s.favorite ? 'Remove from favorites' : 'Add to favorites'} aria-label={s.favorite ? 'Remove from favorites' : 'Add to favorites'} onClick={star}>{s.favorite ? '★' : '☆'}</button>
+      <button type="button" className={`svc-star${s.favorite ? ' on' : ''}`} aria-pressed={!!(s.favorite)} title={s.favorite ? 'Remove from favorites' : 'Add to favorites'} aria-label={s.favorite ? 'Remove from favorites' : 'Add to favorites'} onClick={star}>{s.favorite ? '★' : '☆'}</button>
     </div>
     {view.size !== 's' ? <div className="svc-body">
       {sh.state ? <div><ServicePill sv={s as never} />{sh.speed && s.latency_ms != null ? <span className="muted small">{` ${fmtMs(s.latency_ms)}`}</span> : null}
@@ -155,17 +155,17 @@ function CardEditor({ m, s, board, after }: { m: ModalCtl; s: Svc; board: Board;
   const devActions = [...board.actions].sort((a, b) => Number(b.device_id === s.device_id) - Number(a.device_id === s.device_id) || a.name.localeCompare(b.name));
   return <div className="disc-form card-editor">
     <div className="disc-field"><span>Icon</span><div className="icon-grid">
-      <button type="button" className={`icon-pick${!icon ? ' on' : ''}`} title="Guess from the name" onClick={() => setIcon('')}>Auto</button>
-      {Object.entries(SERVICE_ICONS).map(([k, [I, label]]) => <button key={k} type="button" className={`icon-pick${icon === k ? ' on' : ''}`} title={label} aria-label={label} onClick={() => setIcon(k)}>{createElement(I, { size: 18, 'aria-hidden': true })}</button>)}
+      <button type="button" className={`icon-pick${!icon ? ' on' : ''}`} aria-pressed={!!(!icon)} title="Guess from the name" onClick={() => setIcon('')}>Auto</button>
+      {Object.entries(SERVICE_ICONS).map(([k, [I, label]]) => <button key={k} type="button" className={`icon-pick${icon === k ? ' on' : ''}`} aria-pressed={!!(icon === k)} title={label} aria-label={label} onClick={() => setIcon(k)}>{createElement(I, { size: 18, 'aria-hidden': true })}</button>)}
     </div></div>
     <div className="disc-field"><span>Color</span><div className="inline">
-      <button type="button" className={`swatch${!color ? ' on' : ''}`} title="None" onClick={() => setColor('')}>✕</button>
-      {board.colors.map(c => <button key={c} type="button" className={`swatch${color === c ? ' on' : ''}`} title={c} aria-label={c} style={{ background: SERVICE_COLORS[c] }} onClick={() => setColor(c)} />)}
+      <button type="button" className={`swatch${!color ? ' on' : ''}`} aria-pressed={!!(!color)} title="None" onClick={() => setColor('')}>✕</button>
+      {board.colors.map(c => <button key={c} type="button" className={`swatch${color === c ? ' on' : ''}`} aria-pressed={!!(color === c)} title={c} aria-label={c} style={{ background: SERVICE_COLORS[c] }} onClick={() => setColor(c)} />)}
     </div></div>
     <label className="check inline-check"><input type="checkbox" checked={fav} onChange={e => setFav(e.target.checked)} />Favorite (shown first, and on Home)</label>
     <label className="disc-field"><span>Lists</span><input value={lists} placeholder="Media, Admin pages" onChange={e => setLists(e.target.value)} />
       <small className="muted">Separate with commas. A service can be in several.</small></label>
-    {known.length ? <div className="chips">{known.map(l => <button key={l} type="button" className={`chip${mine.includes(l) ? ' on' : ''}`} onClick={() => toggleList(l)}>{l}</button>)}</div> : null}
+    {known.length ? <div className="chips">{known.map(l => <button key={l} type="button" className={`chip${mine.includes(l) ? ' on' : ''}`} aria-pressed={!!(mine.includes(l))} onClick={() => toggleList(l)}>{l}</button>)}</div> : null}
     <h4>Buttons</h4>
     <p className="muted small">{isWeb(s.url) ? 'The card already has Open ↗ for its address. ' : ''}Add up to 8: open another page or app (ssh://, smb://, rdp://, vnc:// open the app your computer uses), copy something, or run one of your saved <A href="#/actions">actions</A>.</p>
     {btns.map((b, i) => {
@@ -264,7 +264,7 @@ export default function Services() {
   const body = (rows: Svc[]) => view.mode === 'cards'
     ? <div className={`svc-grid size-${view.size}`}>{rows.map(s => <ServiceCard key={s.id} s={s} board={board} view={view} after={after} />)}</div>
     : <div className="table-wrap"><Table rows={rows as unknown as Row[]} cols={[
-      { label: '', nosort: true, get: s => <button type="button" className={`svc-star${s.favorite ? ' on' : ''}`} aria-label="Favorite" onClick={async () => { await api('PUT', `/services/${s.id}`, { favorite: !s.favorite }); after(); }}>{s.favorite ? '★' : '☆'}</button> },
+      { label: '', nosort: true, get: s => <button type="button" className={`svc-star${s.favorite ? ' on' : ''}`} aria-pressed={!!(s.favorite)} aria-label="Favorite" onClick={async () => { await api('PUT', `/services/${s.id}`, { favorite: !s.favorite }); after(); }}>{s.favorite ? '★' : '☆'}</button> },
       { label: 'Service', get: s => <span>{isWeb(s.url) ? <SvcLink s={s as Svc}><b>{s.name}</b></SvcLink> : <b>{s.name}</b>}
         {view.show.lists && listsOf(s as Svc).length ? <span className="muted small">{` ${listsOf(s as Svc).join(', ')}`}</span> : null}</span>, sort: s => s.name },
       ...(view.show.device ? [{ label: 'Device', get: (s: Row) => <A href={`#/devices/${s.device_id}?tab=network`}>{s.device_name}</A>, sort: (s: Row) => s.device_name }] : []),
@@ -292,8 +292,8 @@ export default function Services() {
       <input type="search" placeholder="Filter…" aria-label="Filter services" value={find} onChange={e => setFind(e.target.value)} />
       <select aria-label="Answering" value={state} onChange={e => pick('harm-services-state', e.target.value, setState)}>
         <option value="all">All</option><option value="up">Answering</option><option value="down">Not answering</option><option value="unknown">Not checked</option></select>
-      <button type="button" className={`chip${favOnly ? ' on' : ''}`} onClick={() => { setFavOnly(!favOnly); prefSet('harm-services-fav', favOnly ? '0' : '1'); }}>★ Favorites</button>
-      {lists.map(l => <button key={l} type="button" className={`chip${list === l ? ' on' : ''}`} onClick={() => pick('harm-services-list', list === l ? '' : l, setList)}>{l}</button>)}
+      <button type="button" className={`chip${favOnly ? ' on' : ''}`} aria-pressed={!!(favOnly)} onClick={() => { setFavOnly(!favOnly); prefSet('harm-services-fav', favOnly ? '0' : '1'); }}>★ Favorites</button>
+      {lists.map(l => <button key={l} type="button" className={`chip${list === l ? ' on' : ''}`} aria-pressed={!!(list === l)} onClick={() => pick('harm-services-list', list === l ? '' : l, setList)}>{l}</button>)}
     </div>
     {!all.length ? <Card title="No services yet"><p>Services are the web pages and ports on your devices: Proxmox’s page, Plex, a NAS, SSH. Add them on a device’s <b>Network</b> tab, with <b>+ New</b> here, or let <A href="#/discover">Discover</A> find them. Each one is checked to see if it answers.</p></Card>
       : !shown.length ? <p className="muted">Nothing matches. <Small label="Clear filters" onClick={() => { setFind(''); pick('harm-services-state', 'all', setState); pick('harm-services-list', '', setList); setFavOnly(false); prefSet('harm-services-fav', '0'); }} /></p>

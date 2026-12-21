@@ -167,7 +167,7 @@ export function Rack({ id }: { id: number }) {
         { label: 'Status', get: r => <StatusSelect dev={r} after={back} />, sort: r => r.status },
         { label: 'Position', get: r => r.position || '' },
       ]} /></Card>
-    <Card title="Spare parts stored here" actions={<Small label="+ Part" onClick={() => editEntity('components', { rack_id: id, location_id: rack.location_id, status: 'In Stock', quantity: 1 }, back)} />}>
+    <Card title="Components stored here" actions={<Small label="+ Part" onClick={() => editEntity('components', { rack_id: id, location_id: rack.location_id, status: 'In Stock', quantity: 1 }, back)} />}>
       <Table rows={components} empty="No parts stored here." cols={[
         { label: 'Category', get: r => r.category },
         { label: 'Part', get: r => <A href={`#/components?id=${r.id}`}>{nz(r.manufacturer, r.model) || r.category}</A> },

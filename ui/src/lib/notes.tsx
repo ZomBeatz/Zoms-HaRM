@@ -80,7 +80,7 @@ export function JournalCard({ entity, entityId, notes, after, title = 'Notes & t
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); add(); } }} />
         <div className="note-add-row">
           <div className="kind-chips">{Object.entries(NOTE_KINDS).map(([k, [ico, label]]) => (
-            <button key={k} type="button" className={'chip' + (k === kind ? ' on' : '')} onClick={() => { setKind(k); S.lastNoteKind = k; ta.current?.focus(); }}>{`${ico} ${label}`}</button>
+            <button key={k} type="button" className={'chip' + (k === kind ? ' on' : '')} aria-pressed={!!(k === kind)} onClick={() => { setKind(k); S.lastNoteKind = k; ta.current?.focus(); }}>{`${ico} ${label}`}</button>
           ))}</div>
           <button type="button" className="primary" disabled={busy} onClick={add}>Add</button>
         </div>

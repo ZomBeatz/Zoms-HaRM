@@ -57,7 +57,7 @@ The full guide, with pictures, is at **[docs.zombeatzmedia.com/harm](https://doc
 | **Parts and storage** | Spare drives, memory, cards and cables; drive bays with a tap-to-fill map, RAID math, and which spares fit which device. |
 | **Networks** | Subnets and VLANs with an IP map (who uses what, conflicts, next free addresses), interfaces, services and cables. |
 | **Virtual machines** | VMs and containers on their hosts, CPU and memory overcommit, clusters, and a one-click Proxmox import. |
-| **Logins** | Encrypted passwords and 2FA codes. **Open** goes straight to the iDRAC, iLO or web page and copies the password. Import from Bitwarden or Vaultwarden, flag old passwords, and change them on the machines in one go. |
+| **Vault** | Encrypted passwords and 2FA codes. **Open** goes straight to the iDRAC, iLO or web page and copies the password. Import from Bitwarden or Vaultwarden, flag old passwords, and change them on the machines in one go. |
 | **Connect** | A terminal and a VNC screen (with the clipboard) right in HaRM, a Remote Desktop file for Windows, your own SSH app, and the Proxmox console. **Files** on Linux and Windows machines: upload, download, edit, compare across machines and copy between them. A machine's own web pages through SSH. One command on many machines at once, and HaRM's own SSH key on all of them. |
 | **Upkeep** | Disk space, drive health and pending updates over SSH, Docker containers with image updates, and one list of what needs attention across all your machines. |
 | **Fill it in fast** | Import specs over SSH, Discover from any router, UniFi or a network scan, label scanning with the phone camera, and AI Assist from photos. |
@@ -93,7 +93,7 @@ The full guide, with pictures, is at **[docs.zombeatzmedia.com/harm](https://doc
 | | |
 |---|---|
 | **Home lab** | what's in each rack, which VM runs on which host, iDRAC and iLO logins in one tap, IP and VLAN plans, cable runs |
-| **Spare parts** | drives, memory, cards and cables in bins and totes, what fits which server, RAID planning, warranty dates |
+| **Components** | drives, memory, cards and cables in bins and totes, what fits which server, RAID planning, warranty dates |
 | **The whole house** | every device on the network from the NAS to the TV, router client lists, Wi-Fi gear, smart home hubs |
 | **Small business and IT** | office closets and server rooms, asset tags and QR labels, purchase and warranty records, handover notes |
 | **Building and selling** | PC builds with compatibility checks, spec sheets, sell sheets with asking prices |

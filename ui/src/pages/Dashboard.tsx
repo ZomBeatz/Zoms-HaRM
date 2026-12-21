@@ -22,11 +22,13 @@ function BarList({ rows, hrefOf, cls = '' }: { rows: Row[]; hrefOf?: (r: Row) =>
   return <div className="bars">{rows.map((r, i) => <Bar key={i} pct={(r.n / max) * 100} cls={cls} label={r.label} n={r.n} href={hrefOf?.(r)} title={r.capacities || undefined} />)}</div>;
 }
 
+const ATT_FIRST = 6;  // the most urgent first; the rest behind Show more
 const Stat = ({ n, label, href }: { n: Kid; label: string; href: string }) => <a className="stat" href={href}><div className="stat-n">{n}</div><div className="stat-l">{label}</div></a>;
 
 export default function Dashboard() {
   const q = useLoad(() => Promise.all([GET('/dashboard'), GET('/devices/summary'), GET('/update-check').catch(() => ({}))]));
   const [hideUpd, setHideUpd] = useState(false);
+  const [allAtt, setAllAtt] = useState(false);
   if (!q.data) return <Pending q={q} />;
   const [d, sum, upd] = q.data;
   const c = d.counts;
@@ -40,8 +42,18 @@ export default function Dashboard() {
   (d.services_down || []).forEach((r: Row) => item('📶', <>{r.name} on <A href={`#/devices/${r.device_id}`}>{r.device_name}</A> <span className="badge bad">Not answering</span>
     <span className="muted">{r.detail ? ` ${r.detail}` : ''}</span></>));
   const mt = d.maintenance;
-  (mt?.problems || []).forEach((p: Row) => item('🩺', <>{p.device_id ? <A href={`#/devices/${p.device_id}?tab=health`}>{p.device}</A> : <A href="#/maintenance">{p.device}</A>}{': '}{p.text}
-    {' '}<span className={`badge ${p.level === 'bad' ? 'bad' : 'warn'}`}>{p.level === 'bad' ? 'Problem' : 'Check'}</span></>));
+  // Many of one kind (an old Proxmox backup for each VM) make one row, not one each.
+  const probs: Row[] = mt?.problems || [];
+  const kindOf = (p: Row) => String(p.key || '').split(':')[0];
+  const many = new Set([...new Set(probs.map(kindOf))].filter(k => k && probs.filter(p => kindOf(p) === k).length >= 3));
+  const level = (bad: boolean) => <span className={`badge ${bad ? 'bad' : 'warn'}`}>{bad ? 'Problem' : 'Look'}</span>;
+  probs.filter(p => !many.has(kindOf(p))).forEach((p: Row) => item('🩺', <>{p.device_id ? <A href={`#/devices/${p.device_id}?tab=health`}>{p.device}</A> : <A href="#/maintenance">{p.device}</A>}{': '}{p.text}
+    {' '}{level(p.level === 'bad')}</>));
+  many.forEach(k => {
+    const g = probs.filter(p => kindOf(p) === k);
+    const what = k === 'pve-backup' ? 'virtual machines have an old newest Proxmox backup' : 'problems of one kind';
+    item('🩺', <><A href="#/maintenance">{`${g.length} ${what}`}</A>{`: ${g.slice(0, 4).map(p => p.device || p.vmid).join(', ')}${g.length > 4 ? ' …' : ''} `}{level(g.some(p => p.level === 'bad'))}</>);
+  });
   if (mt && (mt.updates || mt.reboot)) item('🛠', <><A href="#/maintenance">{[mt.updates ? `Updates waiting on ${mt.updates} machine${mt.updates === 1 ? '' : 's'}` : '',
     mt.containers ? `${mt.containers} container${mt.containers === 1 ? '' : 's'}` : '', mt.reboot ? `${mt.reboot} need${mt.reboot === 1 ? 's' : ''} a restart` : ''].filter(Boolean).join(', ')}</A>
     {mt.security ? <span className="warn-text">{` · ${mt.security} security`}</span> : null}</>);
@@ -78,13 +90,14 @@ export default function Dashboard() {
       <div className="stats">
         <Stat n={c.devices} label={`Devices · ${c.connected} hooked up`} href="#/devices" />
         <Stat n={d.open_tasks.length} label="Open tasks & issues" href="#/tasks" />
-        <Stat n={c.spare_units} label="Spare parts" href="#/components" />
+        <Stat n={c.spare_units} label="Spares" href="#/components" />
         {sum.totals.storage ? <Stat n={sum.totals.storage} label={`Raw storage · ${sum.totals.drives} drives`} href="#/devices" /> : null}
         {sum.totals.cores ? <Stat n={sum.totals.cores} label={`CPU cores${sum.totals.ram ? ' · ' + sum.totals.ram + ' RAM' : ''}`} href="#/devices" /> : null}
       </div>
       <Suspense fallback={null}><FavoriteServices /></Suspense>
       <div className="grid two">
-        <Card title="Needs attention">{att.length ? <ul className="attention">{att.map(([ico, body], i) => <li key={i}><span className="a-ico">{ico}</span><span>{body}</span></li>)}</ul>
+        <Card title={att.length ? `Needs attention · ${att.length}` : 'Needs attention'}>{att.length ? <><ul className="attention">{att.slice(0, allAtt ? att.length : ATT_FIRST).map(([ico, body], i) => <li key={i}><span className="a-ico">{ico}</span><span>{body}</span></li>)}</ul>
+          {att.length > ATT_FIRST ? <button type="button" className="link-btn att-more" onClick={() => setAllAtt(a => !a)}>{allAtt ? 'Show fewer' : `Show ${att.length - ATT_FIRST} more`}</button> : null}</>
           : <div className="all-good">✓ Nothing needs attention.</div>}</Card>
         <Card title={`Tasks & issues${d.open_tasks.length ? ' · ' + d.open_tasks.length : ''}`}
           actions={<a className="button sm" href="#/tasks">{d.open_tasks.length > 8 ? `All ${d.open_tasks.length}` : 'Tasks page'}</a>}>
@@ -96,7 +109,7 @@ export default function Dashboard() {
           const pct = Math.min(100, Math.round((r.used_u / r.height_u) * 100));
           return <Bar key={r.id} href={`#/racks/${r.id}`} label={r.name} pct={pct} cls={pct > 85 ? 'hot' : ''} n={`${r.used_u}/${r.height_u}U`} />;
         })}</div></Card> : null}
-        {d.spares_by_category.length ? <Card title="Spare parts on hand"><BarList rows={d.spares_by_category} hrefOf={() => '#/components'} cls="alt" /></Card> : null}
+        {d.spares_by_category.length ? <Card title="Spares on hand"><BarList rows={d.spares_by_category} hrefOf={() => '#/components'} cls="alt" /></Card> : null}
         {d.storage_installed.drives ? <Card title="Storage"><div>
           <div className="storage-total"><b>{d.storage_installed.total}</b><span className="muted">{` raw installed in ${d.storage_installed.drives} drives`}</span></div>
           <ul className="plain storage-groups">{d.storage_installed.groups.slice(0, 6).map((g: Row, i: number) => <li key={i}><b>{`${g.count} × ${g.capacity}`}</b>{` ${g.category}`}</li>)}</ul>

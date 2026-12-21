@@ -1,4 +1,4 @@
-/* Spare Parts: drives, memory, cards and cables, on the shelf or inside a device. */
+/* Components: drives, memory, cards and cables, on the shelf or inside a device. */
 import { useEffect, useState } from 'react';
 import { GET, openDownload } from '../api/client';
 import { S, aiOn } from '../lib/state';
@@ -53,7 +53,7 @@ export default function Components({ q: qs }: { q: URLSearchParams }) {
     (!needle || [r.manufacturer, r.model, r.part_number, r.serial, r.capacity, r.interface, r.form_factor, r.tags, r.notes, r.device_name].some(x => x && x.toLowerCase().includes(needle))));
   const sum = storageSummary(list);
   return <>
-    <PageHead title="Spare Parts" sub="Drives, memory, cards, cables: everything on the shelf or inside a device.">
+    <PageHead title="Components" sub="Drives, memory, cards, cables: everything on the shelf or inside a device.">
       <HelpLink s="parts" />
       {aiOn() ? <Btn label="🤖 AI Assist" onClick={() => aiAssist()} /> : null}
       <MenuButton label="⋯" items={[['⇩ Export CSV', () => openDownload('/api/export/components.csv')]]} />
@@ -64,8 +64,8 @@ export default function Components({ q: qs }: { q: URLSearchParams }) {
     ))}</div>
     <div className="toolbar">
       <input type="search" placeholder="Filter…" value={F.q || ''} onChange={e => set('q', e.target.value)} />
-      <select value={F.cat || ''} onChange={e => set('cat', e.target.value)}><option value="">All categories</option>{cats.map(c => <option key={c} value={c}>{c}</option>)}</select>
-      <select value={F.iface || ''} onChange={e => set('iface', e.target.value)}><option value="">All interfaces</option>{ifaces.map(c => <option key={c} value={c}>{c}</option>)}</select>
+      <select aria-label="Category" value={F.cat || ''} onChange={e => set('cat', e.target.value)}><option value="">All categories</option>{cats.map(c => <option key={c} value={c}>{c}</option>)}</select>
+      <select aria-label="Interface" value={F.iface || ''} onChange={e => set('iface', e.target.value)}><option value="">All interfaces</option>{ifaces.map(c => <option key={c} value={c}>{c}</option>)}</select>
     </div>
     <div className="storage-sum">{sum ? <><b>{`💾 ${sum.total} of drives`}</b>{` in ${sum.n} drive${sum.n === 1 ? '' : 's'}: `}{sum.parts}</> : null}</div>
     <Table rows={list} empty={rows.length ? 'No parts match.' : 'No parts cataloged yet.'} rowClass={r => hl === String(r.id) ? 'hl' : ''} cols={[

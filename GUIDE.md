@@ -145,7 +145,7 @@ The **⋯** button holds the less common actions: Import specs, check if it's on
 
 **Power:** give a UPS or PDU what it **Can supply** (in watts, not VA) and each device its **Typical draw** and what it's **Plugged into** (both under **More details**), and give a rack its **Power available**. The rack and UPS pages show how close they are to the limit, and **Home** warns at 80%.
 
-**🤖 AI Assist** (in **+ New**, Spare Parts, and on location and rack pages) logs a pile of hardware from photos:
+**🤖 AI Assist** (in **+ New**, Components, and on location and rack pages) logs a pile of hardware from photos:
 1. Copy HaRM's prompt and paste it into any AI app (ChatGPT, Claude, Gemini) with your photos. Turn on web search so it can look up prices.
 2. Paste the reply back into HaRM and check the preview.
 3. Add. Each item gets its original price, current value, the AI's sources, and its to-dos as tasks.
@@ -174,7 +174,7 @@ Don't want AI in HaRM at all? Untick **Settings > AI Assist > Use AI features**:
 
 **Bitwarden:** the vault's **⋯** menu has **Import from Bitwarden…** (the plain .json export; you see each login and its device before saving, then delete the file) and **Export for Bitwarden…** (asks for your master password again). **🔑 Change on machine…** on a Linux login sets a new password over SSH with `chpasswd`, saves it, keeps the old one in its secret notes, and checks the new one works. **Maintenance** lists old passwords (a year, or what you pick in **Settings > Status and actions**) with the same button, and **🔑 Change them all…** to do them one after another.
 
-**Spare Parts:** everything on the shelf or inside devices. Install parts into devices and take them out again (**To spares**); quantities split automatically. A part added by mistake, by hand or by a scan, has **Delete** (with **Undo**), so it doesn't land in Spare Parts. Re-running **Import specs** can **Replace with this scan**, and every import can be undone.
+**Components:** everything on the shelf or inside devices. Install parts into devices and take them out again (**To spares**); quantities split automatically. A part added by mistake, by hand or by a scan, has **Delete** (with **Undo**), so it doesn't land in Components. Re-running **Import specs** can **Replace with this scan**, and every import can be undone.
 
 **Virtual & Clusters:** track VMs and containers as devices that **run on** a host (VM ID, vCPUs, memory, disk). A host's **VMs** tab shows what's running on it and how much of its CPU and memory is claimed. Group hosts into **clusters** (Proxmox, Kubernetes, vSphere…). **Discover > Proxmox** imports a whole Proxmox cluster with all its VMs and containers.
 

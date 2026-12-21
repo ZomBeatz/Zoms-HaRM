@@ -26,7 +26,7 @@
   --zb-border: #dcdfe6;
   --zb-text: #1c2030;
   --zb-text-2: #4b5266;
-  --zb-muted: #646b7f;  /* HaRM: darker than the design system's #7a8196, which is 3.56:1 on the page (text needs 4.5:1) */
+  --zb-muted: #646b7f;
 
   /* Accent (a product may change these two) */
   --zb-accent: var(--zb-blue);

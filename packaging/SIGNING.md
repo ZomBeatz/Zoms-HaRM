@@ -2,6 +2,8 @@
 
 Every release's `SHA256SUMS.txt` is signed with ZomBeatz Media's release key. **Update now** in HaRM installs a file only when its checksum is in that list and the list's signature checks out with the public key built into HaRM (`harm/signing.py`). Changing a release on GitHub isn't enough to get something else installed: that would also take the key, and only the release build has it.
 
+The list also covers `source-commit.txt`, which names the exact commit the release was built from. The control panel moves a copy run from its source (a git folder) to that commit and no other.
+
 The signature is `SHA256SUMS.txt.minisig`, in [minisign](https://jedisct1.github.io/minisign/)'s format, so anyone can check a download by hand.
 
 ## Checking a download by hand

@@ -796,7 +796,7 @@ def _update_fixture(version, script, sums=None, sig=None, kind="appimage"):
     import hashlib
     import io
     import urllib.error
-    name = updater.file_name(kind, version)
+    name = "source-commit.txt" if kind == "source" else updater.file_name(kind, version)
     body = script.encode()
     sums = sums or f"{hashlib.sha256(body).hexdigest()}  {name}\n"
     sig = sig or signing.sign(sums.encode(), TEST_KEY[0], signing.trusted_comment(version))
@@ -949,6 +949,116 @@ def update_package():
 
 
 @test
+def update_source():
+    """A git copy, from the control panel: moves to the exact code the release was built from, tried first, or stays as it was"""
+    import subprocess
+    up, copy_ = Path(TMP) / "upstream", Path(TMP) / "my harm"
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+
+    def git(where, *args):
+        return subprocess.run(["git", "-C", str(where), *args], check=True, capture_output=True, text=True, env=env).stdout.strip()
+
+    def release(version, main_py="from . import __version__\n", needs="pip>=1\n"):
+        (up / "harm" / "__init__.py").write_text(f'__version__ = "{version}"\n')
+        (up / "harm" / "main.py").write_text(main_py)
+        (up / "requirements.txt").write_text(needs)
+        git(up, "add", "-A")
+        git(up, "commit", "-qm", version)
+        git(up, "tag", f"v{version}")
+        return git(up, "rev-parse", "HEAD")
+
+    def run(version, signed, sig=None):
+        updater._state = {"step": "idle"}
+        _, updater._open = _update_fixture(version, signed + "\n", sig=sig, kind="source")
+        head = git(copy_, "rev-parse", "HEAD")
+        updater._run("source", version)
+        assert not list(updater.WORK.iterdir()), "left files behind"
+        if updater.state()["step"] == "failed":
+            assert git(copy_, "rev-parse", "HEAD") == head, "moved anyway"
+        return updater.state()
+
+    real = updater._open, updater.SOURCE, updater.REPO, signing.PUBLIC_KEYS
+    try:
+        (up / "harm").mkdir(parents=True)
+        (up / "requirements-desktop.txt").write_text("")
+        git(up, "init", "-q", "-b", "main")
+        release("9.9.7", needs="")
+        subprocess.run(["git", "clone", "-q", str(up), str(copy_)], check=True, capture_output=True, env=env)
+        good = release("9.9.8")
+        broken = release("9.9.9", main_py="raise SystemExit('no')\n")
+        updater.SOURCE, updater.REPO, signing.PUBLIC_KEYS = copy_, str(up), (TEST_KEY[1],)
+        for signed, sig, says in ((broken, None, "isn't what the release was built from"), (good, "missing", "isn't signed")):
+            s = run("9.9.8", signed, sig)
+            assert s["step"] == "failed" and says in s["error"], s
+        s = run("9.9.9", broken)
+        assert s["step"] == "failed" and "didn't start" in s["error"], s
+        (copy_ / "harm" / "main.py").write_text("# mine\n")
+        s = run("9.9.8", good)
+        assert s["step"] == "failed" and "changed by hand" in s["error"] and (copy_ / "harm" / "main.py").read_text() == "# mine\n", s
+        git(copy_, "checkout", "-q", "--", ".")
+        (copy_ / "notes.txt").write_text("not part of HaRM")  # a file of the person's own doesn't stop it, and stays
+        s = run("9.9.8", good)
+        assert s["step"] == "installed" and git(copy_, "rev-parse", "HEAD") == good, s
+        assert "9.9.8" in (copy_ / "harm" / "__init__.py").read_text() and (copy_ / "notes.txt").exists()
+        git(copy_, "commit", "-q", "--allow-empty", "-m", "mine")
+        fixed = release("9.9.10")
+        s = run("9.9.10", fixed)
+        assert s["step"] == "failed" and "commits of its own" in s["error"], s
+    finally:
+        updater._open, updater.SOURCE, updater.REPO, signing.PUBLIC_KEYS = real
+        updater._state = {"step": "idle"}
+
+
+@test
+def update_from_panel():
+    """The control panel's update program: asks GitHub only when told to, keeps HaRM's setting, and never goes back a version"""
+    import json
+    out, asked = Path(TMP) / "panel.json", []
+    real = updater.newest, updater.kind, updater._report, updater._asks_password
+
+    def run(*args):
+        out.write_text("")
+        code = updater.main([*args, "--out", str(out)])
+        return code, [json.loads(x) for x in out.read_text().splitlines()]
+
+    def newest(fresh=False):
+        asked.append(1)
+        return {"latest": "99.0.0", "url": "https://github.com/x", "notes": "**New.**"}
+
+    def offline(fresh=False):
+        raise OSError("offline")
+    try:
+        updater.newest, updater.kind = newest, lambda: "appimage"
+        code, lines = run("notify", "off")
+        assert code == 0 and lines == [{"step": "checked", "current": main.__version__, "ready": True, "enabled": False}] and not asked, lines
+        assert run("auto")[1][-1].get("latest") is None and not asked, "asked GitHub without being told to"
+        s = run("check")[1][-1]
+        assert len(asked) == 1 and s["newer"] and s["how"]["can"] and s["enabled"] is False, s
+        s = run("notify", "on")[1][-1]
+        conn = db.connect()
+        assert s["enabled"] and s["newer"] and monitor.settings(conn)["update_check"] and monitor.settings(conn)["update_asked"], s
+        conn.close()
+        assert run("auto")[1][-1]["latest"] == "99.0.0"
+        updater.newest = offline
+        s = run("check")[1][-1]
+        assert s["error"] and "newer" not in s, s
+        for v in (main.__version__, "0.0.1", "99.0.0; id", ""):
+            code, lines = run("install", v)
+            assert code == 1 and lines[-1]["step"] == "failed", (v, lines)
+        assert run()[0] == 2 and updater.main(["install"]) == 2
+        # A database that isn't there yet: no setting, and nothing is made.
+        path, db.DB_PATH = db.DB_PATH, Path(TMP) / "none" / "harm.db"
+        try:
+            assert run("notify", "on")[1][-1]["ready"] is False and not db.DB_PATH.parent.exists()
+        finally:
+            db.DB_PATH = path
+    finally:
+        updater.newest, updater.kind, updater._report, updater._asks_password = real
+        updater._state = {"step": "idle"}
+
+
+@test
 def release_signing():
     """Release signatures: minisign's format, the built-in key matches packaging/release-key.pub, and changes are caught"""
     pub = (Path(__file__).resolve().parent.parent / "packaging" / "release-key.pub").read_text().splitlines()
@@ -1008,11 +1118,13 @@ def update_ways():
         updater.SERVICE = Path(TMP) / "no.service"
         h = updater.how("1.2.3")
         assert h["command"] == f"cd '{git}' && git fetch --tags && git merge --ff-only v1.2.3 && .venv/bin/pip install -r requirements.txt", h
-        assert h["restart"] == "panel" and not h["can"]
+        assert h["restart"] == "panel" and not h["can"]  # the page points to the control panel, which has the button
+        assert h["in_panel"] == bool(shutil.which("git")) == updater.how("1.2.3", panel=True)["can"], h
         updater.SERVICE = Path(TMP) / "zoms-harm.service"
         updater.SERVICE.write_text("")
         h = updater.how("1.2.3")
         assert h["command"].endswith(" && sudo systemctl restart zoms-harm") and h["restart"] is None, h
+        assert not h["in_panel"] and not updater.how("1.2.3", panel=True)["can"], h
         updater._asks_password = lambda: False
         updater.kind = lambda: "deb"
         assert updater.how("1.2.3; rm -rf ~")["command"] is None

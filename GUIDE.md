@@ -45,10 +45,13 @@ When a newer version is out, **Home** and **Settings > About** show **Update now
 - **Windows and the AppImage:** HaRM downloads the new version from GitHub, checks it, installs it and starts again. It's away for about a minute, then you unlock it as usual.
 - **.deb and .rpm, on a desktop:** the same, except your computer asks for its own password (the one you sign in to it with) to install the package. If you're on your phone, the question is on the computer's screen.
 - **Docker, the Linux service, and a .deb or .rpm without a desktop:** it shows the one command to run, with a **Copy** button.
+- **A copy run from its source code** (a git folder on Linux): press **Update now** in the control panel. It moves the folder to the exact code the release was built from, after trying it first. If you changed HaRM's own files, it leaves everything as it is and says so.
 
 **Checked twice:** HaRM installs a file only when its checksum matches the release's list, and that list is signed with ZomBeatz Media's release key. If anything doesn't match, or anything else goes wrong, it says so and keeps the version you have. You can check a download by hand too: see [packaging/SIGNING.md](packaging/SIGNING.md).
 
 Your data is kept. Before Update now installs anything, HaRM saves its database as `before-update.db` in the `backups` folder. The AppImage keeps its file name, so shortcuts still work. After an update, Home says **Zom's HaRM was updated** once, with what's new since the version you had.
+
+**From the control panel:** the **Zom's HaRM** app has the same thing, also while the server is stopped. Press **Check for updates** at the top. When a newer version is out, a card shows **What's new** and **Update now**: the server restarts on the new version if it was running, and the panel opens again saying **Updated to** that version. Tick **Tell me when a new version is out** and it checks by itself when it opens and twice a day after that, and the tray icon tells you once. It's the same setting as in **Settings > About**. If the server still runs an older version than the one installed, the panel says to press **Restart**.
 
 You can also download the newer installer and open it, the same way you installed HaRM. It replaces the app and keeps your data and settings. Open browser tabs and the phone app show a **⟳ Reload** banner.
 
@@ -69,7 +72,7 @@ Want HaRM always on, on a home server, NAS or mini PC? There are two ways. Both 
 
 - **Data** (database, certificates, daily backups) is in `./data` next to the compose file.
 - **Changing the address** later: edit `HARM_CERT_NAMES` and run `docker compose up -d`. The certificate is re-issued, and phones keep trusting it.
-- **Updating:** `docker compose pull && docker compose up -d`. Your `data` folder is kept. `latest` is always the newest published release; pin a version with `:0.3.7`, or use `:edge` for code that isn't released yet.
+- **Updating:** `docker compose pull && docker compose up -d`. Your `data` folder is kept. `latest` is always the newest published release; pin a version with `:0.3.8`, or use `:edge` for code that isn't released yet.
 - **🌐 Web page through SSH** uses ports 8078 to 8087: the `docker-compose.yml` publishes them. With an older one, add `- "8078-8087:8078-8087"` under `ports:`.
 - **Network discovery** (scan / MAC addresses) needs host networking. In `docker-compose.yml`, remove `ports:` and uncomment `network_mode: host`. The UniFi, Proxmox and router-list imports work either way.
 - **Behind your own reverse proxy** (Caddy, Traefik, Nginx Proxy Manager)? Set `HARM_TLS: "0"` and let the proxy handle HTTPS.
@@ -101,7 +104,7 @@ Then connect your phone as below: open `https://<address>:8077/harm-ca.crt` on t
 6. **Write down the recovery code** HaRM shows you and keep it somewhere safe. It's the only way back in if you forget the password.
 7. Follow the **setup guide**. It first asks what you'll use HaRM for (**Everything**, **Monitoring and admin**, or **Inventory**), then goes through locations → racks, shelves and bins → networks → devices. It takes about 10 minutes, and you can skip any step.
 
-Closing the control panel window keeps HaRM running in the system tray. Right-click the tray icon to open HaRM, stop it, or quit. Tick **Start HaRM when I log in** if you want it running all the time.
+Closing the control panel window keeps HaRM running in the system tray. Right-click the tray icon to open HaRM, stop it, check for updates, or quit. Tick **Start HaRM when I log in** if you want it running all the time.
 
 ## Connect your phone
 

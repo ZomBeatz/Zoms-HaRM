@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.8
+
+**Update HaRM from its control panel, even while the server is stopped.**
+
+- **Check for updates:** the button is at the top of the control panel, next to the version you have, and in the tray icon's menu.
+- **Update now in the control panel:** it downloads the new version, checks its signature, installs it, and restarts the server if it was running.
+- **Copies run from source code:** a git folder on Linux gets Update now too, and moves to the exact code the release was built from, after trying it first.
+- **Tell me when a new version is out:** with this ticked, the control panel checks when it opens and twice a day, and the tray icon tells you once.
+- **One setting:** that tick box is the same setting as Check for new versions in Settings > About.
+- **An older server is pointed out:** when a newer version is installed but the server still runs the old one, the control panel says to press Restart.
+- Fixed: the control panel cut off text when its window had to be taller than two thirds of the screen.
+- Fixed: the Restart and Server log icons were nearly invisible in the control panel's light mode.
+
 ## 0.3.7
 
 **Turn off the parts of HaRM you don't use, and update it from inside HaRM.**

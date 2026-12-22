@@ -252,7 +252,7 @@ scripts/          Installers, demo, packaging, certificates, screenshots
 web-demo/         Online demo: runs harm/ in the browser with Pyodide (built by .github/workflows/demo.yml)
 packaging/        Installers: PyInstaller, Inno Setup (Windows), nfpm and AppImage (Linux)
 .github/workflows build.yml makes the installers on a version tag (a draft release); demo.yml publishes the demo
-tests/            smoke.py, full_test.py, unit_test.py, and pages_test.mjs (every page in a browser)
+tests/            smoke.py, full_test.py, unit_test.py, panel_test.py (the control panel), and pages_test.mjs (every page in a browser)
 ```
 
 </details>

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Zom's HaRM: desktop control panel for the HaRM server (Qt / PySide6).
 
-Start, stop and restart the server, see the addresses phones should use, open HaRM,
-and keep it running from the system tray. The server runs as its own process, so it
+Start, stop and restart the server, see the addresses phones should use, open HaRM, check for a newer
+version and install it, and keep it running from the system tray. The server runs as its own process, so it
 keeps going if this window is closed (or even if the launcher quits, if you choose).
 
     python3 launcher/harm_launcher.py               # open the control panel
@@ -19,15 +19,17 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
+import threading
 import time
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, QUrl
-from PySide6.QtGui import QAction, QDesktopServices, QGuiApplication, QIcon
+from PySide6.QtGui import QAction, QDesktopServices, QGuiApplication, QIcon, QTextDocument
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
-from PySide6.QtWidgets import (QApplication, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
-                               QMenu, QMessageBox, QPlainTextEdit, QPushButton, QSpinBox,
-                               QSystemTrayIcon, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
+                               QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSpinBox,
+                               QSystemTrayIcon, QTextBrowser, QToolButton, QVBoxLayout, QWidget)
 
 FROZEN = getattr(sys, "frozen", False)  # the installed app (PyInstaller), not a copy run from source
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
@@ -58,7 +60,7 @@ def harm_cmd(kind: str, *args: str) -> list[str]:
     """How to run a part of HaRM: from the installed program, or with the source copy's .venv Python."""
     if FROZEN:
         return [app_program(), f"--{kind}", *args]
-    return [str(VENV_PY), *{"server": ["-m", "uvicorn"], "certs": ["-m", "harm.certs"], "python": []}[kind], *args]
+    return [str(VENV_PY), *{"server": ["-m", "uvicorn"], "certs": ["-m", "harm.certs"], "update": ["-m", "harm.updater"], "python": []}[kind], *args]
 
 
 def app_program() -> str:
@@ -71,13 +73,23 @@ def harm_ready() -> bool:
     return FROZEN or VENV_PY.exists()
 SERVER_INFO = DATA / "server.json"  # written when this app starts the server (used where /proc doesn't exist)
 APP_ID = "zoms-harm"
-try:
-    if FROZEN:
-        from harm import __version__ as VERSION
-    else:  # read, not imported: the panel may run with a Python that doesn't have HaRM's packages
-        VERSION = re.search(r'__version__ = "([^"]+)"', (ROOT / "harm" / "__init__.py").read_text()).group(1)
-except (OSError, AttributeError, ImportError):
-    VERSION = ""
+
+
+def installed_version() -> str:
+    """The version of HaRM's files. In a source copy that can move on while this panel is open."""
+    try:
+        if FROZEN:
+            from harm import __version__
+            return __version__
+        # read, not imported: the panel may run with a Python that doesn't have HaRM's packages
+        return re.search(r'__version__ = "([^"]+)"', (ROOT / "harm" / "__init__.py").read_text()).group(1)
+    except (OSError, AttributeError, ImportError):
+        return ""
+
+
+VERSION = installed_version()
+RELEASE_PAGE = "https://github.com/ZomBeatz/Zoms-HaRM/releases/latest"
+CHECK_EVERY = 12 * 3600 * 1000  # ms between checks for a new version, when they're on
 DEFAULTS = {"network": True, "https": True, "port": 8077, "autostart": False, "close_to_tray": True,
             "tray_hint_shown": False}
 AUTOSTART = Path.home() / ".config" / "autostart" / f"{APP_ID}.desktop"
@@ -127,6 +139,9 @@ QCheckBox::indicator:checked {{ background: {COLORS['blue']}; border-color: {COL
 QSpinBox {{ background: {COLORS['panel2']}; border: 1px solid {COLORS['line']}; border-radius: 6px; padding: 4px 6px; }}
 QPlainTextEdit {{ background: {COLORS['console']}; border: 1px solid {COLORS['line']}; border-radius: 8px; font-family: monospace;
   font-size: 9pt; color: {COLORS['muted']}; }}
+QTextBrowser {{ background: {COLORS['panel']}; border: 1px solid {COLORS['line']}; border-radius: 8px; padding: 6px; }}
+QProgressBar {{ background: {COLORS['panel2']}; border: 1px solid {COLORS['line']}; border-radius: 5px; max-height: 8px; }}
+QProgressBar::chunk {{ background: {COLORS['blue']}; border-radius: 4px; }}
 QMenu {{ background: {COLORS['panel']}; border: 1px solid {COLORS['line']}; padding: 4px; }}
 QMenu::item {{ padding: 6px 18px; border-radius: 5px; }}
 QMenu::item:selected {{ background: {COLORS['panel2']}; }}
@@ -167,6 +182,50 @@ _LOADED_MTIME = _code_mtime()
 def code_changed() -> bool:
     """True when the program was updated after the panel started (so it can offer to reload)."""
     return _LOADED_MTIME > 0 and _code_mtime() > _LOADED_MTIME + 1
+
+
+def older(a: str, b: str) -> bool:
+    """Whether version a comes before b (0.3.9 before 0.3.10)."""
+    nums = lambda v: tuple(int(x) for x in re.findall(r"\d+", v)[:3])
+    return bool(a and b) and nums(a) < nums(b)
+
+
+def server_version(port: int, https: bool) -> str:
+    """The version a running server answers with (this computer only, so its own certificate is fine)."""
+    import ssl
+    import urllib.request
+    ctx = ssl._create_unverified_context() if https else None
+    try:
+        with urllib.request.urlopen(f"{'https' if https else 'http'}://localhost:{port}/api/auth/status", timeout=4, context=ctx) as r:
+            return str(json.loads(r.read()).get("release") or "")
+    except (OSError, ValueError):
+        return ""
+
+
+class Helper:
+    """HaRM's update program (harm/updater.py), run on its own so this window never waits for it. It adds a
+    line of JSON to a file for each step; read() gives the newest one."""
+
+    def __init__(self, *args: str):
+        fd, name = tempfile.mkstemp(prefix="zoms-harm-", suffix=".json")
+        os.close(fd)
+        self.out = Path(name)
+        # Its own session (and process group): an install that's running isn't cut short with the panel.
+        extra = {"creationflags": 0x00000200 | 0x08000000} if WINDOWS else {"start_new_session": True}
+        self.p = subprocess.Popen(harm_cmd("update", *args, "--out", name), cwd=ROOT, env=_env(), stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **extra)
+
+    def read(self) -> tuple[dict, bool]:
+        """(the newest state, whether the program has ended)"""
+        ended = self.p.poll() is not None  # before reading, so the last line is never missed
+        try:
+            lines = [x for x in self.out.read_text(encoding="utf-8").split("\n")[:-1] if x]
+            state = json.loads(lines[-1]) if lines else {}
+        except (OSError, ValueError):
+            state = {}
+        if ended:
+            self.out.unlink(missing_ok=True)
+        return state, ended
 
 
 def uptime(seconds: float) -> str:
@@ -320,8 +379,9 @@ def _no_window() -> dict:
 _LUCIDE: dict | None = None
 
 
-def lucide(name: str, color: str = "#e6e8ef", size: int = 16) -> QIcon:
-    """A Lucide icon (same set as the web app, from harm/static/icons.js) as a QIcon."""
+def lucide(name: str, color: str | None = None, size: int = 16) -> QIcon:
+    """A Lucide icon (same set as the web app, from harm/static/icons.js) as a QIcon, in the text's color unless told."""
+    color = color or COLORS["text"]
     global _LUCIDE
     from PySide6.QtGui import QPixmap
     if _LUCIDE is None:
@@ -355,6 +415,13 @@ class Panel(QWidget):
         self.proc_started_here: int | None = None
         self.state = None
         self.quitting = False
+        self.release: dict = {}  # what the last check for a newer version said
+        self.helper: Helper | None = None
+        self.updating = False
+        self.check_again = False  # Check for updates was pressed while the helper was busy
+        self.drawn: str | None = None  # the installed version shown in the corner
+        self.server_ver: dict = {}  # the running server's version, asked once per server process
+        after = self.after_update()
         self.setWindowTitle(f"Zom's HaRM {VERSION}".strip())
         self.setWindowIcon(app.windowIcon())
         self.setMinimumWidth(500)
@@ -362,16 +429,26 @@ class Panel(QWidget):
         self.restyle()
         self.build()
         self.build_tray()
+        self.resize(self.layout().totalSizeHint().width(), self.height())
         self.timer = QTimer(self, interval=1500, timeout=self.refresh)
         self.timer.start()
         self.clock = QTimer(self, interval=1000, timeout=self.tick_uptime)
         self.clock.start()
+        self.helper_timer = QTimer(self, interval=300, timeout=self.poll_helper)
         self.refresh()
-        if background:
+        self.draw_update()
+        if after:  # just updated: say so, with the server as it was
+            self.show()
+            if after.get("running") and not harm_servers():
+                self.start()
+        elif background:
             if not harm_servers():
                 self.start()
         else:
             self.show()
+        self.check_timer = QTimer(self, interval=CHECK_EVERY, timeout=lambda: self.check_updates(ask=False))
+        self.check_timer.start()
+        QTimer.singleShot(1200, lambda: self.check_updates(ask=False))
 
     # ---------------- layout
     def build(self):
@@ -387,6 +464,17 @@ class Panel(QWidget):
                        f"<br><span style='color:{COLORS['muted']};letter-spacing:1px;font-size:8.5pt;font-weight:700'>"
                        "HARDWARE &amp; RACK MANAGER · SERVER</span>")
         head.addWidget(title, 1)
+        col = QVBoxLayout()
+        col.setSpacing(4)
+        col.addStretch(1)
+        self.b_check = QToolButton(objectName="small", text="Check for updates", clicked=lambda: self.check_updates())
+        self.b_check.setVisible(harm_ready())
+        self.version = QLabel("", objectName="muted")
+        self.version.setStyleSheet("font-size: 9pt;")
+        col.addWidget(self.b_check, 0, Qt.AlignRight)
+        col.addWidget(self.version, 0, Qt.AlignRight)
+        col.addStretch(1)
+        head.addLayout(col)
         root.addLayout(head)
         self.update_bar = QPushButton(lucide("rotate-cw", "#0a0c10"), " The control panel was updated. Click to reload it (the server keeps running).",
                                       objectName="primary", clicked=lambda: self.reload_self())
@@ -417,6 +505,29 @@ class Panel(QWidget):
         btns.addStretch(1)
         btns.addWidget(self.b_open)
         lay.addLayout(btns)
+        root.addWidget(c)
+
+        # updates: only while there's something to say
+        c, lay = card()
+        row = QHBoxLayout()
+        col = QVBoxLayout()
+        col.setSpacing(2)
+        self.up_title = QLabel("", objectName="h")
+        self.up_text = QLabel("", objectName="muted", wordWrap=True)
+        col.addWidget(self.up_title)
+        col.addWidget(self.up_text)
+        row.addLayout(col, 1)
+        self.b_news = QPushButton("What's new", clicked=lambda: self.show_notes())
+        self.b_update = QPushButton(lucide("download", "#0a0c10"), " Update now", objectName="primary", clicked=lambda: self.update_now())
+        for b in (self.b_news, self.b_update):
+            row.addWidget(b)
+        lay.addLayout(row)
+        self.up_bar = QProgressBar(textVisible=False)
+        self.up_bar.setAccessibleName("Update progress")
+        self.up_bar.hide()
+        lay.addWidget(self.up_bar)
+        self.up_card = c
+        c.hide()
         root.addWidget(c)
 
         # The installed app keeps data in its own folder; offer to bring in an older copy's data once.
@@ -463,6 +574,8 @@ class Panel(QWidget):
         g.setColumnStretch(2, 1)
         self.c_auto = QCheckBox("Start HaRM when I log in")
         self.c_tray = QCheckBox("Keep running in the tray when this window is closed")
+        self.c_news = QCheckBox("Tell me when a new version is out (asks GitHub, about twice a day)")
+        self.c_news.hide()  # until HaRM has a database to keep the answer in
         self.c_net.setChecked(self.conf["network"])
         self.c_https.setChecked(self.conf["https"])
         self.c_auto.setChecked(bool(self.conf.get("autostart")) if WINDOWS else AUTOSTART.exists())
@@ -472,6 +585,7 @@ class Panel(QWidget):
         lay.addLayout(g)
         lay.addWidget(self.c_auto)
         lay.addWidget(self.c_tray)
+        lay.addWidget(self.c_news)
         self.apply_hint = QLabel("Restart the server to apply these changes.", objectName="warn")
         self.apply_hint.hide()
         lay.addWidget(self.apply_hint)
@@ -480,6 +594,7 @@ class Panel(QWidget):
         self.port.valueChanged.connect(self.settings_changed)
         self.c_auto.toggled.connect(self.set_autostart)
         self.c_tray.toggled.connect(self.settings_changed)
+        self.c_news.toggled.connect(self.set_notify)
         root.addWidget(c)
 
         # log
@@ -507,9 +622,14 @@ class Panel(QWidget):
         m.addSeparator()
         m.addAction(self.a_toggle)
         m.addSeparator()
+        self.a_update = QAction("Check for updates", m, triggered=self.tray_update)
+        self.a_update.setEnabled(harm_ready())
+        m.addAction(self.a_update)
+        m.addSeparator()
         m.addAction(QAction("Quit", m, triggered=self.quit_app))
         self.tray.setContextMenu(m)
         self.tray.activated.connect(lambda r: self.show_panel() if r == QSystemTrayIcon.Trigger else None)
+        self.tray.messageClicked.connect(self.show_panel)
         self.tray.show()
 
     # ---------------- state
@@ -551,9 +671,10 @@ class Panel(QWidget):
         self.status.setText(label)
         self.status_sub.setText(sub)
         self.b_start.setVisible(state in ("stopped", "busy"))
-        self.b_start.setEnabled(state == "stopped")
+        self.b_start.setEnabled(state == "stopped" and not self.updating)
         self.b_stop.setVisible(state in ("running", "starting"))
-        self.b_restart.setEnabled(state == "running")
+        self.b_stop.setEnabled(not self.updating)
+        self.b_restart.setEnabled(state == "running" and not self.updating)
         self.b_open.setEnabled(state == "running")
         if self.tray:
             self.tray.setToolTip(f"Zom's HaRM: {label}")
@@ -565,9 +686,16 @@ class Panel(QWidget):
         self.addr_card.setVisible(state == "running")
         self.phone_row.setVisible(state == "running" and cur["host"] in ("0.0.0.0", "::"))
         if self.state == "stopped" or state == "stopped":
-            self.adjustSize()
-        self.update_bar.setVisible(code_changed())
-        self.state = state
+            self.fit()
+        self.update_bar.setVisible(code_changed() and not self.updating)
+        if state == "running":
+            self.ask_server_version(servers[0])
+        if state != self.state:
+            if self.state in ("starting", "stopped") and state == "running" and self.c_news.isHidden():
+                self.check_updates(ask=False)  # HaRM's first start: its settings exist now
+            self.state, self.drawn = state, None
+        if self.server_ver.pop("new", False) or self.drawn != installed_version():
+            self.draw_update()
         if self.log.isVisible():
             self.read_log()
 
@@ -619,6 +747,260 @@ class Panel(QWidget):
         btn.setText("Copied ✓")
         QTimer.singleShot(1200, lambda: btn.setText("Copy"))
 
+    # ---------------- updates
+    def after_update(self) -> dict | None:
+        """The note update_now left for the panel that opens next: updated, or not finished?"""
+        note = self.conf.pop("updating", None)
+        if not isinstance(note, dict):
+            return None
+        save_conf(self.conf)
+        if older(note.get("from", ""), VERSION):
+            self.release = {"updated_from": note["from"]}
+        else:
+            self.release = {"failed": f"The update to {note.get('to')} didn't finish, so you still have {VERSION}"}
+        return note
+
+    def fit(self):
+        """As tall as what's shown (adjustSize stops at two thirds of the screen and cuts text off)."""
+        lay = self.layout()
+        lay.activate()
+        w = max(self.width(), lay.totalMinimumSize().width())
+        h = lay.totalHeightForWidth(w) if lay.hasHeightForWidth() else lay.totalSizeHint().height()
+        self.resize(w, min(h, self.screen().availableGeometry().height()))
+
+    def ask_server_version(self, server: dict):
+        if self.server_ver.get("pid") == server["pid"]:
+            return
+        self.server_ver = {"pid": server["pid"], "version": ""}
+
+        def ask(info=self.server_ver):
+            info["version"] = server_version(server["port"], server["https"])
+            info["new"] = True  # refresh() runs in the window's own thread and draws it
+        threading.Thread(target=ask, daemon=True).start()
+
+    def draw_update(self):
+        """The version in the corner, and the Updates card while there's something to say."""
+        r, have = self.release, installed_version()
+        running = self.server_ver.get("version", "") if self.state == "running" else ""
+        newer = bool(r.get("newer")) and older(have, r.get("latest", ""))
+        how = r.get("how") or {}
+        title, text, warn = "", "", False
+        if self.updating:
+            title, text = f"Updating to {r.get('latest', '')}", r.get("progress", "Starting…")
+        elif r.get("failed"):
+            title, text, warn = "Not updated", f"{r['failed']}.", True
+        elif older(running, have) and not code_changed():
+            title, text = f"Zom's HaRM {have} is installed", f"The server still runs {running}. Press Restart to use {have}."
+        elif newer:
+            title, text = f"Zom's HaRM {r['latest']} is out", f"You have {have}."
+        elif r.get("updated_from"):
+            title, text = f"Updated to {have}", f"You had {r['updated_from']}."
+        elif r.get("error"):
+            title, text, warn = "Couldn't check for updates", f"{r['error']}. Is this computer online?", True
+        self.drawn = have
+        self.version.setText("Checking…" if r.get("checking") else f"{have}, the newest" if r.get("latest") and not newer
+                             else f"Version {have}" if have else "")
+        self.b_check.setEnabled(not r.get("checking") and not self.updating)
+        self.b_news.setVisible(not self.updating and (newer or bool(r.get("updated_from"))))
+        self.b_update.setVisible(newer and not self.updating)
+        self.b_update.setText(" Try again" if r.get("failed") else " Update now" if how.get("can") or how.get("command") else " Download")
+        self.up_bar.setVisible(self.updating)
+        if (title, text) != (self.up_title.text(), self.up_text.text()):
+            self.up_title.setText(title)
+            self.up_text.setText(text)
+            self.up_text.setObjectName("warn" if warn else "muted")
+            self.up_text.style().unpolish(self.up_text)
+            self.up_text.style().polish(self.up_text)
+            self.up_card.setVisible(bool(title))
+            self.fit()
+        if self.tray:
+            self.a_toggle.setEnabled(not self.updating)
+            self.a_update.setText("Updating…" if self.updating else f"Update to {r['latest']}…" if newer else "Check for updates")
+            self.a_update.setEnabled(harm_ready() and not self.updating)
+
+    def run_helper(self, *args: str) -> bool:
+        if self.helper or not harm_ready():
+            return False
+        try:
+            self.helper = Helper(*args)
+        except OSError as e:
+            self.release = {**self.release, "failed": f"HaRM's update program didn't start ({e})"}
+            self.draw_update()
+            return False
+        self.helper_timer.start()
+        return True
+
+    def check_updates(self, ask: bool = True):
+        """Look for a newer version: the button always asks GitHub, the panel by itself (not `ask`) only
+        when "Tell me when a new version is out" is on."""
+        if self.updating:
+            return
+        self.check_again = ask and self.helper is not None
+        if (self.run_helper("check" if ask else "auto") or self.check_again) and ask:
+            self.release = {"checking": True}
+            self.draw_update()
+
+    def set_notify(self, on: bool):
+        if not self.run_helper("notify", "on" if on else "off"):
+            QTimer.singleShot(500, lambda: self.set_notify(on))  # a check is running: right after it
+
+    def poll_helper(self):
+        state, ended = self.helper.read()
+        if self.updating:
+            step = state.get("step")
+            pct = state.get("pct")
+            self.release["progress"] = {
+                "checking": "Checking the download…",
+                "asking": "Your computer is asking for its password, to install the update…",
+                "installing": "Installing…" if not WINDOWS else "Installing. This window closes and comes back by itself…",
+            }.get(step, "Downloading…" if pct is None else f"Downloading {pct}%")
+            self.up_bar.setRange(0, 0 if pct is None else 100)
+            self.up_bar.setValue(pct or 0)
+        if ended:
+            self.helper_timer.stop()
+            self.helper = None
+            if self.updating:
+                return self.update_ended(state)
+            if self.check_again:
+                return self.check_updates()
+            self.checked(state)
+        self.draw_update()
+
+    def checked(self, state: dict):
+        kept = {k: v for k, v in self.release.items() if k in ("updated_from", "failed")}
+        if not state:
+            self.release = {**kept, "error": "HaRM's update program stopped"} if self.release.get("checking") else self.release
+            return
+        asked = self.release.get("checking")
+        if "latest" in state or "error" in state:
+            # A check nobody pressed stays quiet about being offline.
+            self.release = {**({} if asked else kept), **{k: v for k, v in state.items() if k != "error" or asked}}
+        elif asked:
+            self.release = kept
+        self.c_news.blockSignals(True)
+        self.c_news.setChecked(bool(state.get("enabled")))
+        self.c_news.blockSignals(False)
+        if self.c_news.isHidden() == bool(state.get("ready")):
+            self.c_news.setVisible(bool(state.get("ready")))
+            self.fit()
+        if state.get("newer") and self.tray and not self.isVisible() and self.conf.get("update_told") != state["latest"]:
+            self.conf["update_told"] = state["latest"]  # once for each version
+            save_conf(self.conf)
+            self.tray.showMessage(f"Zom's HaRM {state['latest']} is out", "Click to see what's new and update.", self.app.windowIcon(), 10000)
+
+    def tray_update(self):
+        self.show_panel()
+        if self.release.get("newer"):
+            self.update_now()
+        else:
+            self.check_updates()
+
+    def show_notes(self):
+        """What's new: the newer release's notes, or after an update, the changes since the version before."""
+        r = self.release
+        if r.get("newer"):
+            title, notes = f"What's new in {r['latest']}", r.get("notes") or "The release page lists what changed."
+        else:
+            title, notes = f"What's new since {r['updated_from']}", ""
+            try:
+                parts = re.split(r"^## +(\S+)[ \t]*$", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), flags=re.M)[1:]
+                notes = "\n\n".join(f"## {v}\n{n.strip()}" for v, n in zip(parts[::2], parts[1::2])
+                                    if older(r["updated_from"], v) and not older(VERSION, v))
+            except OSError:
+                pass
+            notes = notes or "The release page lists what changed."
+        d = QDialog(self)
+        d.setWindowTitle(title)
+        d.resize(560, 460)
+        lay = QVBoxLayout(d)
+        lay.setContentsMargins(16, 16, 16, 16)
+        lay.addWidget(QLabel(title, objectName="h"))
+        text = QTextBrowser(openLinks=False)
+        text.document().setMarkdown(notes, QTextDocument.MarkdownFeature.MarkdownDialectGitHub | QTextDocument.MarkdownFeature.MarkdownNoHTML)
+        text.anchorClicked.connect(lambda url: QDesktopServices.openUrl(url) if url.scheme() == "https" else None)
+        lay.addWidget(text, 1)
+        row = QHBoxLayout()
+        row.addWidget(QPushButton("Release page", clicked=lambda: self.open_release()))
+        row.addStretch(1)
+        row.addWidget(QPushButton("Close", clicked=d.reject))
+        if r.get("newer"):
+            row.addWidget(QPushButton("Update now", objectName="primary", clicked=d.accept))
+        lay.addLayout(row)
+        if d.exec() == QDialog.Accepted:
+            self.update_now()
+
+    def open_release(self):
+        url = str(self.release.get("url") or "")
+        QDesktopServices.openUrl(QUrl(url if url.startswith("https://github.com/ZomBeatz/Zoms-HaRM/") else RELEASE_PAGE))
+
+    def update_now(self):
+        r = self.release
+        how, version = r.get("how") or {}, r.get("latest", "")
+        if self.updating or not r.get("newer"):
+            return
+        if not how.get("can"):
+            return self.show_command(version, how) if how.get("command") else self.open_release()
+        running = bool(harm_servers())
+        box = QMessageBox(self)
+        box.setWindowTitle("Update")
+        box.setText(f"Update to {version}?")
+        box.setInformativeText("HaRM downloads the new version, checks it and installs it"
+                               + (", then starts again. It's away for about a minute, for phones and open tabs too, and terminals and file "
+                                  "copies that are open stop. Unlock it afterwards with your master password." if running else ".")
+                               + (" Your computer asks for its own password (the one you sign in to it with)." if how.get("asks_password") else "")
+                               + " Your data is kept.")
+        yes = box.addButton("Update now", QMessageBox.AcceptRole)
+        box.addButton("Not now", QMessageBox.RejectRole)
+        box.exec()
+        if box.clickedButton() != yes:
+            return
+        # A check that's still running ends first; it takes a few seconds at most.
+        self.begin_update(version, running)
+
+    def begin_update(self, version: str, running: bool, tries: int = 40):
+        if self.helper and tries:
+            QTimer.singleShot(300, lambda: self.begin_update(version, running, tries - 1))
+            return
+        # The panel that opens after this one reads the note (on Windows the setup closes this one).
+        self.conf["updating"] = {"from": installed_version(), "to": version, "running": running}
+        save_conf(self.conf)
+        self.release.pop("failed", None)
+        self.release.pop("progress", None)
+        self.updating = self.run_helper("install", version)
+        if not self.updating:
+            self.conf.pop("updating", None)
+            save_conf(self.conf)
+            self.release.setdefault("failed", "HaRM was busy checking for updates")
+        self.up_bar.setRange(0, 0)
+        self.refresh()  # Stop and Restart wait until it's done
+        self.draw_update()
+
+    def update_ended(self, state: dict):
+        self.updating = False
+        if state.get("step") != "installed":
+            self.conf.pop("updating", None)
+            save_conf(self.conf)
+            self.release["failed"] = state.get("error") or "The update stopped before it finished"
+            self.draw_update()
+            return self.show_panel()
+        # The new version is in place: stop the old server, and the new panel starts it again.
+        if harm_servers():
+            self.stop(wait=True)
+        self.reload_self()
+
+    def show_command(self, version: str, how: dict):
+        """For the installs that can't replace themselves: the one command to run, with Copy."""
+        box = QMessageBox(self)
+        box.setWindowTitle("Update")
+        box.setText(f"To update to {version}, run this in a terminal:")
+        box.setInformativeText(f"{how['command']}\n\nYour data is kept." + (" Then press Restart here." if how.get("restart") == "panel" else ""))
+        box.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        copy = box.addButton("Copy", QMessageBox.AcceptRole)
+        box.addButton("Close", QMessageBox.RejectRole)
+        box.exec()
+        if box.clickedButton() == copy:
+            QGuiApplication.clipboard().setText(how["command"])
+
     # ---------------- actions
     def settings_changed(self, *_):
         self.conf.update(network=self.c_net.isChecked(), https=self.c_https.isChecked(),
@@ -645,7 +1027,6 @@ class Panel(QWidget):
                     subprocess.run([str(VENV_PY), "-m", "pip", "install", "-r", "requirements.txt"], cwd=ROOT, stdout=fh,
                                    stderr=subprocess.STDOUT, **_no_window())
                     fh.write("Setup finished. Press Start.\n")
-            import threading
             threading.Thread(target=setup, daemon=True).start()
             return False
         if self.conf["https"] and not (CERT.exists() and KEY.exists()):
@@ -812,7 +1193,7 @@ class Panel(QWidget):
         self.log.setVisible(on)
         if on:
             self.read_log()
-        self.adjustSize()
+        self.fit()
 
     def read_log(self):
         try:
@@ -865,6 +1246,10 @@ class Panel(QWidget):
         self.quit_app()
 
     def quit_app(self):
+        if self.updating:
+            self.show_panel()
+            QMessageBox.information(self, "Updating", "HaRM is being updated. Quit when it's done, in about a minute.")
+            return
         if harm_servers():
             box = QMessageBox(self)
             box.setWindowTitle("Quit")

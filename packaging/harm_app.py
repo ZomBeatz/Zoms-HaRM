@@ -5,6 +5,7 @@
     zoms-harm --open                start the server if needed and open HaRM in the browser
     zoms-harm --server harm.main:app --host … --port …   the HaRM server (the panel starts it this way)
     zoms-harm --certs NAME…         make or check the HTTPS certificate (like python -m harm.certs)
+    zoms-harm --update …            check for a newer version or install it, for the panel (harm/updater.py)
 
 PyInstaller freezes this file (packaging/zoms-harm.spec). Data goes in the person's own folder,
 never next to the program: see harm.db.data_dir().
@@ -51,6 +52,10 @@ def main() -> int:
         from harm import certs
 
         return certs.main(args[1:])
+    if args[:1] == ["--update"]:
+        from harm import updater
+
+        return updater.main(args[1:])
     if args[:1] == ["--version"]:
         from harm import __version__
 

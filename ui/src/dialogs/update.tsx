@@ -1,6 +1,6 @@
 /* Updates inside HaRM:
    - Update now: on Windows, the AppImage, and a .deb or .rpm on a desktop HaRM replaces itself (harm/updater.py);
-     elsewhere it shows the one command to run.
+     elsewhere it shows the one command to run, or for a copy run from its source, points to the control panel's button.
    - What's new: a release's notes (its CHANGELOG.md section) before updating, and the versions since the last
      one this browser saw, once, after updating.
    - Home asks once whether to check for new versions at all (it's off until someone says yes). */
@@ -131,7 +131,8 @@ export async function updateNow(u: Row) {
   const h = u.how || {};
   if (!h.can && h.command) {
     modal(`Update to ${u.latest}`, <div>
-      <p>{h.kind === 'docker' ? 'On the server, in the folder with docker-compose.yml, run:' : 'In a terminal on the computer HaRM runs on, run:'}</p>
+      {h.in_panel ? <p>{'On the computer HaRM runs on, open the '}<b>Zom’s HaRM</b>{' app (its control panel) and press '}<b>Update now</b>{' there. It installs the new version and restarts HaRM.'}</p> : null}
+      <p>{h.in_panel ? 'Or, in a terminal on that computer, run:' : h.kind === 'docker' ? 'On the server, in the folder with docker-compose.yml, run:' : 'In a terminal on the computer HaRM runs on, run:'}</p>
       <Command command={h.command} />
       <p className="muted small">{`Your data is kept.${h.restart === 'panel' ? ' Then press Restart in the Zom’s HaRM app.' : ''}`}</p>
     </div>);

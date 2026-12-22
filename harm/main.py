@@ -4968,33 +4968,8 @@ async def app_settings_set(request: Request, _s=Depends(require_session), conn=D
     return out
 
 
-RELEASES_API = "https://api.github.com/repos/ZomBeatz/Zoms-HaRM/releases/latest"
-_update_cache: dict = {}
-
-
-def _version_tuple(v: str) -> tuple:
-    return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
-
-
 def _is_newer(latest: str) -> bool:
-    """Newer than this copy. 0.4.0 is newer than its own betas (0.4.0-beta.1)."""
-    a, b = _version_tuple(latest), _version_tuple(__version__)
-    return bool(a) and (a > b or (a == b and "-" in __version__ and "-" not in latest))
-
-
-def _latest_release(fresh: bool = False) -> dict:
-    """The newest published release on GitHub, asked at most twice a day (Check now: at most once a minute)."""
-    if _update_cache.get("at", 0) > time.time() - (60 if fresh else 12 * 3600):
-        return _update_cache["data"]
-    import urllib.request
-    req = urllib.request.Request(RELEASES_API, headers={"Accept": "application/vnd.github+json",
-                                                        "User-Agent": f"Zoms-HaRM/{__version__}"})
-    with urllib.request.urlopen(req, timeout=8) as r:
-        rel = json.loads(r.read())
-    data = {"latest": str(rel.get("tag_name") or "").lstrip("v"), "url": rel.get("html_url"),
-            "published": rel.get("published_at"), "notes": str(rel.get("body") or "")[:8000]}  # its CHANGELOG section
-    _update_cache.update(at=time.time(), data=data)
-    return data
+    return updater.is_newer(latest, __version__)
 
 
 @app.get("/api/update-check")
@@ -5005,7 +4980,7 @@ async def update_check(fresh: int = 0, _s=Depends(require_session), conn=Depends
     if not st["update_check"]:
         return {"enabled": False, "current": __version__, "asked": st["update_asked"]}
     try:
-        rel = await asyncio.to_thread(_latest_release, bool(fresh))
+        rel = await asyncio.to_thread(updater.newest, bool(fresh))
     except Exception:
         return {"enabled": True, "current": __version__, "error": "Couldn't reach GitHub to check"}
     newer = _is_newer(rel["latest"])
@@ -5039,7 +5014,7 @@ async def update_now(request: Request, _s=Depends(require_session), conn=Depends
     if DEMO:
         raise HTTPException(400, "The demo always runs the newest version")
     try:
-        rel = await asyncio.to_thread(_latest_release)
+        rel = await asyncio.to_thread(updater.newest)
     except Exception:
         raise HTTPException(502, "Couldn't reach GitHub to check")
     if not _is_newer(rel["latest"]):

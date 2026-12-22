@@ -74,6 +74,12 @@ jobs:
       - name: Check the frozen app starts
         run: dist\zoms-harm\zoms-harm.exe --version
         shell: cmd
+      - name: Check the control panel's update program runs
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\zoms-harm\zoms-harm.exe -ArgumentList "--update","auto","--out","update.json" -PassThru -Wait
+          Get-Content update.json
+          if ($p.ExitCode -ne 0 -or (Get-Content update.json | ConvertFrom-Json).current -ne "${{ needs.version.outputs.version }}") { throw "It didn't answer" }
       - name: Make the setup file
         shell: pwsh
         run: |
@@ -135,6 +141,11 @@ jobs:
         run: pyinstaller --noconfirm --distpath dist --workpath build packaging/zoms-harm.spec
       - name: Check the frozen app starts
         run: dist/zoms-harm/zoms-harm --version
+      - name: Check the control panel's update program runs
+        run: |
+          dist/zoms-harm/zoms-harm --update auto --out update.json
+          cat update.json
+          grep -qF "\"current\": \"$VERSION\"" update.json
       - name: Make the .deb and .rpm
         run: |
           curl -sSL https://github.com/goreleaser/nfpm/releases/download/v2.48.0/nfpm_2.48.0_Linux_x86_64.tar.gz | tar xz nfpm
@@ -174,6 +185,9 @@ jobs:
         with:
           name: linux
           path: files
+      # The control panel updates a copy run from its source only to this exact commit (harm/updater.py).
+      - name: The commit this release is built from (source-commit.txt)
+        run: git rev-parse "HEAD^{commit}" | tee files/source-commit.txt
       - name: Checksums (SHA256SUMS.txt, to check a download)
         run: cd files && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt
       # Update now installs only a release whose checksums carry this signature (harm/signing.py).
@@ -215,7 +229,7 @@ jobs:
         run: |
           gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[] | select(.size > 0) | .name' | sort > have.txt
           cat have.txt
-          for f in "Zoms-HaRM_${V}_x64-setup.exe" "Zoms-HaRM_${V}_amd64.AppImage" "zoms-harm_${V}_amd64.deb" "zoms-harm-${V}-1.x86_64.rpm" SHA256SUMS.txt SHA256SUMS.txt.minisig; do
+          for f in "Zoms-HaRM_${V}_x64-setup.exe" "Zoms-HaRM_${V}_amd64.AppImage" "zoms-harm_${V}_amd64.deb" "zoms-harm-${V}-1.x86_64.rpm" source-commit.txt SHA256SUMS.txt SHA256SUMS.txt.minisig; do
             grep -qxF "$f" have.txt || { echo "::error::$f is missing, so the release stays a draft"; exit 1; }
           done
           gh release download "$GITHUB_REF_NAME" --dir files

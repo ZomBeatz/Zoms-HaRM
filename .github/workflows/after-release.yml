@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "The published release's tag, like v0.3.6"
+        description: "The published release's tag, like v0.3.7"
         required: true
 
 permissions:

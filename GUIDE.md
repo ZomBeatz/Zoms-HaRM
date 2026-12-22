@@ -69,7 +69,7 @@ Want HaRM always on, on a home server, NAS or mini PC? There are two ways. Both 
 
 - **Data** (database, certificates, daily backups) is in `./data` next to the compose file.
 - **Changing the address** later: edit `HARM_CERT_NAMES` and run `docker compose up -d`. The certificate is re-issued, and phones keep trusting it.
-- **Updating:** `docker compose pull && docker compose up -d`. Your `data` folder is kept. `latest` is always the newest published release; pin a version with `:0.3.6`, or use `:edge` for code that isn't released yet.
+- **Updating:** `docker compose pull && docker compose up -d`. Your `data` folder is kept. `latest` is always the newest published release; pin a version with `:0.3.7`, or use `:edge` for code that isn't released yet.
 - **🌐 Web page through SSH** uses ports 8078 to 8087: the `docker-compose.yml` publishes them. With an older one, add `- "8078-8087:8078-8087"` under `ports:`.
 - **Network discovery** (scan / MAC addresses) needs host networking. In `docker-compose.yml`, remove `ports:` and uncomment `network_mode: host`. The UniFi, Proxmox and router-list imports work either way.
 - **Behind your own reverse proxy** (Caddy, Traefik, Nginx Proxy Manager)? Set `HARM_TLS: "0"` and let the proxy handle HTTPS.

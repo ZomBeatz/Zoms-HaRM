@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.6
+## 0.3.7
 
 **Turn off the parts of HaRM you don't use, and update it from inside HaRM.**
 
@@ -25,6 +25,7 @@
 - Fixed: the installed Linux app now finds the trusted certificates on Fedora, openSUSE and Arch, which the new-version check needs.
 - **Before an update** HaRM saves a copy of its database as `before-update.db` in the backups folder.
 - **Quiet Windows installs** (winget too) close HaRM first and start it again afterwards if it was running.
+- There's no 0.3.6 release: its build stopped before anything was published, so everything planned for it is here.
 
 ## 0.3.5
 

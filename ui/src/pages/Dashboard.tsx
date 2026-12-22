@@ -1,13 +1,13 @@
 /* Home: what needs you, and what you've got. */
 import { Suspense, lazy, useState } from 'react';
 import { GET } from '../api/client';
-import { clock, forHowLong, prefGet, prefSet, timeAgo, type Row } from '../lib/util';
+import { clock, forHowLong, timeAgo, type Row } from '../lib/util';
 import { A, Badge, Bar, Card, PageHead, WarrantyCell, type Kid } from '../ui/bits';
 import { CertText } from '../lib/status';
 import { NoteItem } from '../lib/notes';
 import { Pending, useLoad } from '../app/router';
 import { WhatToTry } from '../app/tour';
-import { UpdateButton } from '../dialogs/update';
+import { UpdateAsk, UpdateBanner, UpdatedBanner } from '../dialogs/update';
 import { AuditTarget, auditWord } from '../lib/audit';
 import { on } from '../lib/features';
 
@@ -30,7 +30,6 @@ const Stat = ({ n, label, href }: { n: Kid; label: string; href: string }) => <a
 
 export default function Dashboard() {
   const q = useLoad(() => Promise.all([GET('/dashboard'), GET('/devices/summary'), GET('/update-check').catch(() => ({}))]));
-  const [hideUpd, setHideUpd] = useState(false);
   const [allAtt, setAllAtt] = useState(false);
   if (!q.data) return <Pending q={q} />;
   const [d, sum, upd] = q.data;
@@ -73,14 +72,13 @@ export default function Dashboard() {
       {d.unconnected_active.slice(0, 6).map((r: Row, i: number) => <span key={r.id}>{i ? ', ' : ''}<A href={`#/devices/${r.id}`}>{r.label}</A></span>)}{n > 6 ? ' …' : ''}</>);
   }
   if (d.stale_credentials.length) item('🔑', <><A href={admin ? '#/maintenance' : '#/vault'}>{`${d.stale_credentials.length} login${d.stale_credentials.length > 1 ? 's' : ''}`}</A> with an old password</>);
-  const showUpd = upd.newer && !hideUpd && prefGet('harm-update-hidden') !== upd.latest;
   return <>
     <PageHead title="Home" sub={isEmpty ? 'Let’s get your hardware in here.' : 'What needs you, and what you’ve got.'}>
       {isEmpty ? <a className="button primary" href="#/setup">🧭 Setup guide</a> : null}
     </PageHead>
-    {showUpd ? <div className="banner"><span>{`Zom’s HaRM ${upd.latest} is out.`}</span><UpdateButton u={upd} />
-      <a className="button sm" href={upd.url} target="_blank" rel="noopener">What’s new ↗</a>
-      <button type="button" className="icon-btn banner-x" aria-label="Hide" onClick={() => { prefSet('harm-update-hidden', upd.latest); setHideUpd(true); }}>✕</button></div> : null}
+    <UpdatedBanner />
+    <UpdateBanner u={upd} />
+    <UpdateAsk u={upd} then={back} />
     {isEmpty ? <div className="card onboarding">
       <h3>Getting started</h3>
       <ol>

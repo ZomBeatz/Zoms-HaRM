@@ -11,6 +11,7 @@ RUN apt-get update \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY harm ./harm
+COPY CHANGELOG.md ./
 COPY docker/entrypoint.sh docker/healthcheck.py ./
 RUN chmod 755 entrypoint.sh
 VOLUME ["/data"]

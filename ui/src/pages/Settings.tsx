@@ -15,7 +15,7 @@ import { showRecoveryCode } from '../app/Auth';
 import { lockNow } from '../app/session';
 import { MODES, THEMES, applyTheme, themePrefs, themeUnlocked } from '../app/theme';
 import { Pending, useLoad } from '../app/router';
-import { UpdateButton } from '../dialogs/update';
+import { showRelease, showThisVersion, UpdateButton } from '../dialogs/update';
 import { ShortcutsList } from './Help';
 import { NAV_GROUPS } from '../app/Shell';
 import { FeaturePicker, on as featureOn, pageOn } from '../lib/features';
@@ -195,21 +195,26 @@ function Group({ title, id, children }: { title: string; id?: string; children: 
   return <><h2 className="settings-group" id={id ? `set-${id}` : undefined}>{title}</h2><div className="grid two">{children}</div></>;
 }
 
-/* Settings > About: an opt-in check for a newer release on GitHub. */
+/* Settings > About: an opt-in check for a newer release on GitHub, with Check now. */
 function UpdateCheckRow({ app, save }: { app: Row; save: (c: Row) => Promise<void> }) {
   const [out, setOut] = useState<Kid>('');
+  const [busy, setBusy] = useState(false);
+  const check = (fresh: boolean) => {
+    setBusy(fresh);
+    return GET(`/update-check${fresh ? '?fresh=1' : ''}`).then(u => {
+      if (u.error) setOut(u.error + '.');
+      else if (u.newer) setOut(<><b>{`Version ${u.latest} is out. `}</b><UpdateButton u={u} /> <Btn label="What’s new" cls="sm" onClick={() => showRelease(u)} /></>);
+      else if (u.latest) setOut('You have the newest version.');
+    }).catch(() => { /* offline: say nothing */ }).finally(() => setBusy(false));
+  };
   useEffect(() => {
     setOut('');
-    if (!app.update_check) return;
-    GET('/update-check').then(u => {
-      if (u.error) setOut(u.error + '.');
-      else if (u.newer) setOut(<><b>{`Version ${u.latest} is out. `}</b><a href={u.url} target="_blank" rel="noopener">What’s new and download ↗</a> <UpdateButton u={u} /></>);
-      else if (u.latest) setOut('You have the newest version.');
-    }).catch(() => { /* offline: say nothing */ });
+    if (app.update_check) check(false);
   }, [app.update_check]);
   return <div>
     <label className="check"><input type="checkbox" checked={!!app.update_check} onChange={e => save({ update_check: e.target.checked })} /><span>Check for new versions</span></label>
-    <p className="muted small">Asks GitHub about twice a day. Nothing else is sent. <span className="muted small">{out}</span></p>
+    <p className="muted small">Asks GitHub about twice a day. Nothing else is sent. <span className="muted small">{out}</span>
+      {app.update_check ? <>{' '}<button type="button" className="link-btn" disabled={busy} onClick={() => check(true)}>{busy ? 'Checking…' : 'Check now'}</button></> : null}</p>
   </div>;
 }
 
@@ -487,7 +492,7 @@ export default function Settings({ s = null }: { s?: string | null }) {
           <p><b>Zom’s HaRM</b> {auth.release || ''}</p>
           <p className="muted small">Hardware and rack manager, kept on your own computer. Made by ZomBeatz Media.</p>
           <p className="muted small">Free and open source under the MIT license. <a href="https://github.com/ZomBeatz/Zoms-HaRM" target="_blank" rel="noopener">See the code</a>{' · '}
-            <a href="https://github.com/ZomBeatz/Zoms-HaRM/blob/main/CHANGELOG.md" target="_blank" rel="noopener">What’s new</a></p>
+            <button type="button" className="link-btn" onClick={showThisVersion}>{`What’s new in ${auth.release || 'this version'}`}</button></p>
           <UpdateCheckRow app={app} save={saveApp} />
           <div className="inline">
             <a className="button" href="https://docs.zombeatzmedia.com/harm/" target="_blank" rel="noopener">Read the guide</a>

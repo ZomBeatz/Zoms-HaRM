@@ -23,7 +23,7 @@ TMP = tempfile.mkdtemp(prefix="harm-unit-")
 os.environ.update(HARM_DB=os.path.join(TMP, "harm.db"), HARM_AUTO_BACKUP="0", HARM_MONITOR="0")
 sys.path.insert(0, str(ROOT))
 
-from harm import alerts, db, discover, docker, main, monitor, netwatch, power, updater  # noqa: E402
+from harm import alerts, db, discover, docker, main, monitor, netwatch, power, signing, updater  # noqa: E402
 
 db.init()
 results = []
@@ -787,13 +787,19 @@ def demo_machines():
     assert ai.parse(demosim.ai_reply({}, None, "", [])["text"])["items"]
 
 
-def _update_fixture(version, script, sums=None):
-    """A stand-in for GitHub's release files. Returns what was asked for."""
+TEST_KEY = signing.new_key()  # (secret, public): stands in for ZomBeatz Media's release key
+
+
+def _update_fixture(version, script, sums=None, sig=None, kind="appimage"):
+    """A stand-in for GitHub's release files, signed with TEST_KEY unless `sig` says otherwise
+    ("missing", or a signature of its own). Returns what was asked for."""
     import hashlib
     import io
-    name = updater.file_name("appimage", version)
+    import urllib.error
+    name = updater.file_name(kind, version)
     body = script.encode()
     sums = sums or f"{hashlib.sha256(body).hexdigest()}  {name}\n"
+    sig = sig or signing.sign(sums.encode(), TEST_KEY[0], signing.trusted_comment(version))
     asked = []
 
     class Reply(io.BytesIO):
@@ -801,6 +807,10 @@ def _update_fixture(version, script, sums=None):
 
     def fake_open(url):
         asked.append(url)
+        if url.endswith(".minisig"):
+            if sig == "missing":
+                raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+            return Reply(sig.encode())
         return Reply(sums.encode() if url.endswith("SHA256SUMS.txt") else body)
     return asked, fake_open
 
@@ -812,15 +822,15 @@ def update_now():
     folder = Path(TMP) / "apps"
     folder.mkdir()
     old = folder / "HaRM.AppImage"
-    restarted, real = [], (updater._open, os.execve, updater.kind, sys.argv, os.getcwd())
+    restarted, real = [], (updater._open, os.execve, updater.kind, sys.argv, os.getcwd(), signing.PUBLIC_KEYS)
     ran = lambda: restarted.append("closed")  # noqa: E731
 
-    def run(version, script, sums=None):
+    def run(version, script, sums=None, sig=None):
         old.write_text("#!/bin/sh\necho old\n")
         old.chmod(0o755)
         restarted.clear()
         updater._state = {"step": "idle"}
-        asked, updater._open = _update_fixture(version, script, sums)
+        asked, updater._open = _update_fixture(version, script, sums, sig)
         updater.start(version, ran)
         end = time.time() + 15
         while updater.state()["step"] not in ("failed", "restarting") and time.time() < end:
@@ -831,6 +841,7 @@ def update_now():
         assert not [f for f in folder.iterdir() if f.name.startswith(".zoms-harm-")], "left a part file behind"
         return updater.state(), asked
     try:
+        signing.PUBLIC_KEYS = (TEST_KEY[1],)
         os.environ["APPIMAGE"] = str(old)
         updater.kind = lambda: "appimage"
         os.execve = lambda path, args, env: restarted.append((str(path), args, env))
@@ -850,23 +861,159 @@ def update_now():
             s, _ = run("9.9.9", script, sums)
             assert s["step"] == "failed" and says in s["error"], s
             assert "old" in old.read_text() and not restarted
+        # The checksums must carry the release key's signature, for this version.
+        good = "#!/bin/sh\necho 9.9.9\n"
+        sums = f"{__import__('hashlib').sha256(good.encode()).hexdigest()}  {name}\n"
+        other = signing.new_key()[0]
+        for sig, says in (("missing", "isn't signed"),
+                          (signing.sign(sums.encode(), other, signing.trusted_comment("9.9.9")), "doesn't check out"),
+                          (signing.sign(b"something else\n", TEST_KEY[0], signing.trusted_comment("9.9.9")), "doesn't check out"),
+                          (signing.sign(sums.encode(), TEST_KEY[0], signing.trusted_comment("9.9.8")), "another version")):
+            s, _ = run("9.9.9", good, sums, sig)
+            assert s["step"] == "failed" and says in s["error"], (says, s)
+            assert "old" in old.read_text() and not restarted
     finally:
         updater._open, os.execve, updater.kind, sys.argv = real[:4]
+        signing.PUBLIC_KEYS = real[5]
         os.chdir(real[4])
         os.environ.pop("APPIMAGE", None)
         updater._state = {"step": "idle"}
 
 
 @test
+def update_package():
+    """A .deb on a desktop: checked download, the system's password prompt installs it, and HaRM restarts on it"""
+    bin_ = Path(TMP) / "fake-bin"
+    bin_.mkdir()
+    log = Path(TMP) / "installed.txt"
+    # Stand-ins: pkexec runs the tool (or acts as if the prompt was closed), apt-get notes what it got.
+    (bin_ / "pkexec").write_text('#!/bin/sh\n[ -n "$FAKE_PKEXEC" ] && exit "$FAKE_PKEXEC"\nexec "$@"\n')
+    (bin_ / "apt-get").write_text(f'#!/bin/sh\necho "$@" > {log}\n[ -n "$FAKE_APT" ] && {{ echo "E: $FAKE_APT" >&2; exit 100; }}\nexit 0\n')
+    app = Path(TMP) / "opt-zoms-harm"
+    for f in ("pkexec", "apt-get"):
+        (bin_ / f).chmod(0o755)
+    restarted = []
+    real = (updater._open, os.execve, updater.kind, sys.argv, sys.executable, os.environ.get("PATH"), os.environ.get("DISPLAY"),
+            os.getcwd(), signing.PUBLIC_KEYS)
+
+    def run(installed="9.9.9", **env):
+        app.write_text(f"#!/bin/sh\necho {installed}\n")  # the installed program, after the package tool ran
+        app.chmod(0o755)
+        restarted.clear()
+        log.unlink(missing_ok=True)
+        for k in ("FAKE_PKEXEC", "FAKE_APT"):
+            os.environ.pop(k, None)
+        os.environ.update(env)
+        updater._state = {"step": "idle"}
+        _, updater._open = _update_fixture("9.9.9", "the package", kind="deb")
+        updater.start("9.9.9", lambda: restarted.append("closed"))
+        end = time.time() + 15
+        while updater.state()["step"] not in ("failed", "restarting") and time.time() < end:
+            time.sleep(0.02)
+        while updater.state()["step"] == "restarting" and len(restarted) < 2 and time.time() < end:
+            time.sleep(0.02)
+        return updater.state()
+    try:
+        signing.PUBLIC_KEYS = (TEST_KEY[1],)
+        os.environ["PATH"] = f"{bin_}:{os.environ.get('PATH', '')}"
+        os.environ["DISPLAY"] = ":0"
+        updater.kind = lambda: "deb"
+        sys.executable = str(app)
+        sys.argv = ["uvicorn", "harm.main:app", "--port", "8077"]
+        os.execve = lambda path, args, env: restarted.append((str(path), args))
+        if os.geteuid() == 0:
+            return  # the password prompt is only offered to a normal user
+        s = run()
+        assert s["step"] == "restarting", s
+        got = log.read_text().split()
+        assert got[:2] == ["install", "-y"] and got[2].startswith(str(updater.WORK)) and got[2].endswith("/zoms-harm_9.9.9_amd64.deb"), got
+        assert restarted == ["closed", (str(app.resolve()), [str(app.resolve()), "--server", "harm.main:app", "--port", "8077"])], restarted
+        assert not list(updater.WORK.rglob("*.deb")), "left the package behind"
+        for env, says in (({"FAKE_PKEXEC": "126"}, "didn't get its password"), ({"FAKE_APT": "broken packages"}, "E: broken packages")):
+            s = run(**env)
+            assert s["step"] == "failed" and says in s["error"] and not restarted, s
+        s = run(installed="9.9.8")  # the package tool said yes, but the old program is still there
+        assert s["step"] == "failed" and "Press Restart" in s["error"] and not restarted, s
+    finally:
+        updater._open, os.execve, updater.kind, sys.argv, sys.executable = real[:5]
+        for k, v in (("PATH", real[5]), ("DISPLAY", real[6])):
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        os.environ.pop("FAKE_PKEXEC", None)
+        os.environ.pop("FAKE_APT", None)
+        os.chdir(real[7])
+        signing.PUBLIC_KEYS = real[8]
+        updater._state = {"step": "idle"}
+
+
+@test
+def release_signing():
+    """Release signatures: minisign's format, the built-in key matches packaging/release-key.pub, and changes are caught"""
+    pub = (Path(__file__).resolve().parent.parent / "packaging" / "release-key.pub").read_text().splitlines()
+    assert pub[0].startswith("untrusted comment:") and signing.PUBLIC_KEYS and pub[1] == signing.PUBLIC_KEYS[0]
+    signing._public(signing.PUBLIC_KEYS[0])  # a well-formed key
+    secret, public = signing.new_key()
+    assert signing.public_of(secret) == public and secret.startswith(signing.SECRET_PREFIX)
+    data = b"0123  Zoms-HaRM_1.2.3_amd64.AppImage\n"
+    sig = signing.sign(data, secret, signing.trusted_comment("1.2.3"))
+    lines = sig.splitlines()
+    assert len(lines) == 4 and lines[0].startswith("untrusted comment: ") and lines[2] == "trusted comment: Zom's HaRM 1.2.3, SHA256SUMS.txt"
+    import base64
+    raw = base64.b64decode(lines[1])
+    assert raw[:2] == b"ED" and raw[2:10] == base64.b64decode(public)[2:10] and len(raw) == 74  # minisign, prehashed
+    assert signing.verify(data, sig, (public,)) == signing.trusted_comment("1.2.3")
+    for d, sg, keys in ((data + b"x", sig, (public,)),  # the file changed
+                        (data, sig.replace("1.2.3", "1.2.4"), (public,)),  # the trusted comment changed
+                        (data, sig, (signing.new_key()[1],)),  # another key
+                        (data, sig, ()),
+                        (data, "not a signature", (public,)),
+                        (data, sig.replace(lines[1], base64.b64encode(b"Ed" + raw[2:]).decode()), (public,))):  # not prehashed
+        try:
+            signing.verify(d, sg, keys)
+            raise AssertionError("passed")
+        except signing.SignatureError:
+            pass
+    try:
+        signing.sign(data, "RWQ" + secret[20:], "x")
+        raise AssertionError("signed with a public key")
+    except ValueError:
+        pass
+
+
+@test
 def update_ways():
     """Each kind of install gets a button or its one command, and nothing odd gets into the command"""
-    real = updater.kind
+    real = updater.kind, updater._asks_password, updater.SOURCE, updater.SERVICE
     try:
+        updater._asks_password = lambda: False  # no desktop: a .deb or .rpm gets the command
+        updater.SOURCE = Path(TMP) / "not-a-git-copy"
         for k, can, has in (("windows", True, None), ("appimage", True, None), ("docker", False, "docker compose pull"),
                             ("deb", False, "zoms-harm_1.2.3_amd64.deb"), ("rpm", False, "zoms-harm-1.2.3-1.x86_64.rpm"), ("source", False, None)):
             updater.kind = lambda k=k: k
             h = updater.how("1.2.3")
             assert h["can"] is can and (has in h["command"] if has else h["command"] is None), h
+        # On a desktop the system's password prompt installs the package; the command stays for if it can't.
+        updater._asks_password = lambda: True
+        updater.kind = lambda: "deb"
+        if updater._installer("deb", Path("x")):
+            h = updater.how("1.2.3")
+            assert h["can"] and h["asks_password"] and h["command"] and h["restart"] == "panel", h
+        # A git copy (the Linux service): the commands to bring it to the release, then restart.
+        git = Path(TMP) / "git copy"
+        (git / ".git").mkdir(parents=True)
+        (git / "requirements.txt").write_text("")
+        updater.SOURCE, updater.kind = git, lambda: "source"
+        updater.SERVICE = Path(TMP) / "no.service"
+        h = updater.how("1.2.3")
+        assert h["command"] == f"cd '{git}' && git fetch --tags && git merge --ff-only v1.2.3 && .venv/bin/pip install -r requirements.txt", h
+        assert h["restart"] == "panel" and not h["can"]
+        updater.SERVICE = Path(TMP) / "zoms-harm.service"
+        updater.SERVICE.write_text("")
+        h = updater.how("1.2.3")
+        assert h["command"].endswith(" && sudo systemctl restart zoms-harm") and h["restart"] is None, h
+        updater._asks_password = lambda: False
         updater.kind = lambda: "deb"
         assert updater.how("1.2.3; rm -rf ~")["command"] is None
         updater.kind = lambda: "windows"
@@ -879,7 +1026,7 @@ def update_ways():
             except updater.UpdateError:
                 pass
     finally:
-        updater.kind = real
+        updater.kind, updater._asks_password, updater.SOURCE, updater.SERVICE = real
 
 
 @test

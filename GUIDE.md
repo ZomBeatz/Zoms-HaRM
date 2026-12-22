@@ -38,12 +38,17 @@ Download the file for your system from the [latest release](https://github.com/Z
 
 ## Updating
 
-Tick **Settings > About > Check for new versions**. When a newer version is out, **Home** and **Settings > About** show **Update now**:
+The first time you open **Home**, HaRM asks whether to tell you about new versions (or tick **Settings > About > Check for new versions** later). It asks GitHub about twice a day, and nothing about you or your gear is sent. **Check now** in Settings asks straight away.
 
-- **Windows and the AppImage:** HaRM downloads the new version from GitHub, checks it against the release's checksums, installs it and starts again. It's away for about a minute, then you unlock it as usual. If anything goes wrong it says so and keeps the version you have.
-- **.deb, .rpm and Docker:** it shows the one command to run, with a **Copy** button.
+When a newer version is out, **Home** and **Settings > About** show **Update now** and **What's new** (that version's changes, inside HaRM):
 
-Your data is kept. Before Update now installs anything, HaRM saves its database as `before-update.db` in the `backups` folder. The AppImage keeps its file name, so shortcuts still work.
+- **Windows and the AppImage:** HaRM downloads the new version from GitHub, checks it, installs it and starts again. It's away for about a minute, then you unlock it as usual.
+- **.deb and .rpm, on a desktop:** the same, except your computer asks for its own password (the one you sign in to it with) to install the package. If you're on your phone, the question is on the computer's screen.
+- **Docker, the Linux service, and a .deb or .rpm without a desktop:** it shows the one command to run, with a **Copy** button.
+
+**Checked twice:** HaRM installs a file only when its checksum matches the release's list, and that list is signed with ZomBeatz Media's release key. If anything doesn't match, or anything else goes wrong, it says so and keeps the version you have. You can check a download by hand too: see [packaging/SIGNING.md](packaging/SIGNING.md).
+
+Your data is kept. Before Update now installs anything, HaRM saves its database as `before-update.db` in the `backups` folder. The AppImage keeps its file name, so shortcuts still work. After an update, Home says **Zom's HaRM was updated** once, with what's new since the version you had.
 
 You can also download the newer installer and open it, the same way you installed HaRM. It replaces the app and keeps your data and settings. Open browser tabs and the phone app show a **⟳ Reload** banner.
 
@@ -260,4 +265,5 @@ Still stuck? Tell us in **#harm-feedback** on the [ZomBeatz Discord](https://dis
 - Proxmox and UniFi certificates are remembered the first time HaRM connects. If one changes, HaRM asks before sending its token again.
 - **Background checks** and **alerts** work while HaRM is locked, so their logins and passwords are encrypted with key files in the data folder (`background.key`, `alerts.key`), not your master password. Anyone with the data folder can use them: give them limited accounts.
 - Only install HaRM's certificate on **your own** devices. Keep `data/tls/harm-ca.key` private: anyone with that file could impersonate websites to phones that trust it.
+- **Update now** installs only what ZomBeatz Media released: each release's checksums are signed with a key that only the release build has, and HaRM checks the signature first.
 - HaRM is meant for your home network. Don't expose it directly to the internet. For access away from home, use a VPN into your home network (for example your router's VPN).

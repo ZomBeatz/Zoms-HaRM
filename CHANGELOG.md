@@ -5,10 +5,13 @@
 **Turn off the parts of HaRM you don't use, and update it from inside HaRM.**
 
 - **Features:** Settings > Features, and the setup guide's first step, turn whole parts of HaRM on or off, with one-click choices for Monitoring and admin or Inventory.
-- **Update now:** on Windows and the Linux AppImage, HaRM downloads the new version, checks it, installs it and starts again, from Home or Settings > About.
+- **Update now:** on Windows, the Linux AppImage, and a .deb or .rpm on a desktop, HaRM downloads the new version, checks it, installs it and starts again, from Home or Settings > About.
+- **Signed releases:** Update now installs only files whose checksums carry ZomBeatz Media's signature, and you can check a download by hand with minisign.
 - **Online in every device list:** Devices, VMs, hosts, racks and rooms say Online or Offline, in place of a green dot that only meant "hooked up".
+- **What's new inside HaRM:** a new version's changes before you update, and once after, what changed since the version you had.
+- **Home asks once** whether to tell you about new versions, and Settings > About has Check now.
+- **One command for the rest:** for Docker, the Linux service, or a .deb or .rpm without a desktop, Update now shows the command to run, ready to copy.
 - **Docker:** `latest` is now always the newest published release, and unreleased code has its own tag, `edge`.
-- **One command for the rest:** for a .deb, .rpm or Docker install, Update now shows the command to run, ready to copy.
 - **Tables fit better:** columns that are empty in every row are left out, and the Vault keeps Change on machine and Delete under ⋯.
 - **Plain words and your own time:** the audit log and Home's recent activity say "Device #4" and use your local time, and so do a device's Added and Updated.
 - **+ New** lists Add first and can add a service, a task or a cable. A task can be about a rack, a shelf or a room, not only a device.

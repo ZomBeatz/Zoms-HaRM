@@ -151,10 +151,11 @@ set_theme(True)
 # ---------------------------------------------------------------- self-update
 
 def _code_mtime() -> float:
-    """When this panel's program last changed: the .AppImage (Update now swaps it), or this file in a source copy."""
+    """When this panel's program last changed: the .AppImage or the installed program (Update now replaces
+    them; a package keeps its build time, which is later for a newer version), or this file in a source copy."""
     try:
         if FROZEN:
-            return Path(os.environ["APPIMAGE"]).stat().st_mtime if os.environ.get("APPIMAGE") else 0.0
+            return Path(os.environ.get("APPIMAGE") or sys.executable).stat().st_mtime if os.name != "nt" else 0.0
         return Path(__file__).stat().st_mtime
     except OSError:
         return 0.0
@@ -836,7 +837,7 @@ class Panel(QWidget):
         if self.tray:
             self.tray.hide()
         background = [] if self.isVisible() else ["--background"]
-        if FROZEN:  # the AppImage was replaced by Update now
+        if FROZEN:  # the AppImage or the .deb/.rpm was replaced by Update now
             from harm import updater
             os.chdir("/")
             os.execve(app_program(), [app_program(), *background], updater.clean_env())

@@ -160,7 +160,7 @@ The recovery code you wrote down at the start gets you back in. Without either, 
 <details>
 <summary><b>Windows says "Windows protected your PC". Is it safe?</b></summary>
 
-That warning appears for apps that aren't signed with a paid certificate yet. Click **More info > Run anyway**. The release files are built from the code in this repository.
+That warning appears for apps that aren't signed with a paid certificate yet. Click **More info > Run anyway**. The release files are built from the code in this repository, and each release's checksums are signed with ZomBeatz Media's release key, so you can check a download by hand ([how](packaging/SIGNING.md)). **Update now** in HaRM checks that signature by itself.
 </details>
 
 <details>
@@ -236,6 +236,7 @@ harm/
   ai.py, aiproviders.py   AI Assist prompt, parser and services
   pcbuild.py      Parts library (OpenDB) and build compatibility checks
   collect.py      Parser for the spec collector's output
+  updater.py, signing.py   Update now, and checking a release's signature
   static/         Files the server sends: app/ (the built interface), icons, manifest, sw.js, theme.js, vendor/, collect/
 ui/               The interface: TypeScript + React, built with Vite into harm/static/app/
   src/app/        The shell: sidebar, top bar, router, lock screen, keyboard shortcuts

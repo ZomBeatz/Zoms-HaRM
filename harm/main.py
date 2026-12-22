@@ -4982,9 +4982,9 @@ def _is_newer(latest: str) -> bool:
     return bool(a) and (a > b or (a == b and "-" in __version__ and "-" not in latest))
 
 
-def _latest_release() -> dict:
-    """The newest published release on GitHub, asked at most twice a day."""
-    if _update_cache.get("at", 0) > time.time() - 12 * 3600:
+def _latest_release(fresh: bool = False) -> dict:
+    """The newest published release on GitHub, asked at most twice a day (Check now: at most once a minute)."""
+    if _update_cache.get("at", 0) > time.time() - (60 if fresh else 12 * 3600):
         return _update_cache["data"]
     import urllib.request
     req = urllib.request.Request(RELEASES_API, headers={"Accept": "application/vnd.github+json",
@@ -4992,23 +4992,39 @@ def _latest_release() -> dict:
     with urllib.request.urlopen(req, timeout=8) as r:
         rel = json.loads(r.read())
     data = {"latest": str(rel.get("tag_name") or "").lstrip("v"), "url": rel.get("html_url"),
-            "published": rel.get("published_at")}
+            "published": rel.get("published_at"), "notes": str(rel.get("body") or "")[:8000]}  # its CHANGELOG section
     _update_cache.update(at=time.time(), data=data)
     return data
 
 
 @app.get("/api/update-check")
-async def update_check(_s=Depends(require_session), conn=Depends(get_db)):
+async def update_check(fresh: int = 0, _s=Depends(require_session), conn=Depends(get_db)):
     if DEMO:  # the demo always runs the newest code
         return {"enabled": True, "current": __version__, "latest": __version__, "newer": False}
-    if not monitor.settings(conn)["update_check"]:
-        return {"enabled": False, "current": __version__}
+    st = monitor.settings(conn)
+    if not st["update_check"]:
+        return {"enabled": False, "current": __version__, "asked": st["update_asked"]}
     try:
-        rel = await asyncio.to_thread(_latest_release)
+        rel = await asyncio.to_thread(_latest_release, bool(fresh))
     except Exception:
         return {"enabled": True, "current": __version__, "error": "Couldn't reach GitHub to check"}
     newer = _is_newer(rel["latest"])
     return {"enabled": True, "current": __version__, **rel, "newer": newer, "how": updater.how(rel["latest"]) if newer else None}
+
+
+CHANGELOG = Path(__file__).resolve().parent.parent / "CHANGELOG.md"  # beside harm/: source, Docker and the installed app
+
+
+@app.get("/api/whats-new")
+def whats_new(_s=Depends(require_session)):
+    """The newest versions' notes from CHANGELOG.md, newest first, so HaRM can say what changed after an update."""
+    try:
+        text = CHANGELOG.read_text(encoding="utf-8")
+    except OSError:
+        return {"current": __version__, "versions": []}
+    parts = re.split(r"^## +(\S+)[ \t]*$", text, flags=re.M)[1:]
+    versions = [{"version": v, "notes": n.strip()[:8000]} for v, n in zip(parts[::2], parts[1::2])]
+    return {"current": __version__, "versions": versions[:12]}
 
 
 @app.get("/api/update")

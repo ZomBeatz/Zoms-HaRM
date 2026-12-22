@@ -4,28 +4,35 @@
                               HaRM, replaces it, and starts it again (packaging/windows/zoms-harm.iss).
     Linux AppImage            downloads the new file next to the old one, checks it, tries it with
                               --version, swaps it in, and restarts the server on it.
-    .deb, .rpm, Docker        HaRM can't replace these itself, so it shows the one command to run.
-    a copy run from source    follows the guide.
+    .deb, .rpm                on a desktop: downloads and checks the package, then the system's own
+                              password prompt (pkexec) installs it with apt-get, dnf or zypper, and the
+                              server restarts on the new files. Without a desktop: the one command to run.
+    Docker                    the one command to run (a container can't replace itself).
+    a git copy (the service)  the one command to run: install-server.sh's service may not change HaRM's own
+                              files (ProtectSystem=strict), and that protection stays.
 
 Only this project's own release files are fetched, over HTTPS, and a file is used only when its SHA-256
-matches the release's SHA256SUMS.txt. That catches a damaged or swapped download; the list comes from the
-same release, so it's as trustworthy as downloading from the release page by hand.
+matches the release's SHA256SUMS.txt, and that list carries ZomBeatz Media's signature (harm/signing.py).
+The checksum catches a damaged download; the signature means a changed release on GitHub isn't enough to
+get something else installed.
 """
 
 import hashlib
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import __version__, db
+from . import __version__, db, signing
 
 RELEASES = "https://github.com/ZomBeatz/Zoms-HaRM/releases/download"
 HOSTS = ("github.com", ".githubusercontent.com")  # where GitHub serves release files from
@@ -59,10 +66,32 @@ def file_name(k: str, version: str) -> str:
             "deb": f"zoms-harm_{version}_amd64.deb", "rpm": f"zoms-harm-{version}-1.x86_64.rpm"}[k]
 
 
+SOURCE = Path(__file__).resolve().parent.parent  # a copy run from source: the repository folder
+SERVICE = Path("/etc/systemd/system/zoms-harm.service")  # made by scripts/install-server.sh
+
+
+def _asks_password() -> bool:
+    """A .deb or .rpm on a desktop: the system's own password prompt can install the package."""
+    return (os.name != "nt" and hasattr(os, "geteuid") and os.geteuid() != 0 and bool(shutil.which("pkexec"))
+            and bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")))
+
+
+def _installer(k: str, package: Path) -> list[str] | None:
+    """The package tool that installs a downloaded .deb or .rpm, as an absolute path for pkexec."""
+    if k == "deb" and shutil.which("apt-get"):
+        return [shutil.which("apt-get"), "install", "-y", str(package)]
+    if k == "rpm" and shutil.which("zypper"):
+        return [shutil.which("zypper"), "--non-interactive", "install", "--allow-unsigned-rpm", str(package)]
+    if k == "rpm" and shutil.which("dnf"):
+        return [shutil.which("dnf"), "install", "-y", str(package)]
+    return None
+
+
 def how(version: str) -> dict:
-    """What the page offers: a button (can), or the one command to run (command)."""
+    """What the page offers: a button (can), the one command to run (command), or both (a .deb or .rpm
+    on a desktop: the button, and the command for if the password prompt can't be used)."""
     k = kind()
-    out = {"kind": k, "can": k in ("windows", "appimage"), "command": None}
+    out = {"kind": k, "can": k in ("windows", "appimage"), "command": None, "asks_password": False, "restart": None}
     if not re.fullmatch(r"\d+\.\d+\.\d+", version or ""):
         return {**out, "can": False}
     if k == "docker":
@@ -73,6 +102,15 @@ def how(version: str) -> dict:
     elif k == "rpm":
         tool = "zypper install --allow-unsigned-rpm" if shutil.which("zypper") else "dnf install"
         out["command"] = f"sudo {tool} {RELEASES}/v{version}/{file_name(k, version)}"
+    elif k == "source" and os.name != "nt" and (SOURCE / ".git").exists() and (SOURCE / "requirements.txt").exists():
+        service = SERVICE.exists()
+        out["command"] = (f"cd {shlex.quote(str(SOURCE))} && git fetch --tags && git merge --ff-only v{version}"
+                          f" && .venv/bin/pip install -r requirements.txt" + (" && sudo systemctl restart zoms-harm" if service else ""))
+        out["restart"] = None if service else "panel"
+    if k in ("deb", "rpm"):
+        out["restart"] = "panel"
+        if _asks_password() and _installer(k, Path("x")):
+            out["can"] = out["asks_password"] = True
     return out
 
 
@@ -89,7 +127,7 @@ def start(version: str, before_restart=lambda: None) -> None:
     """Start updating to `version` in the background. state() says how it's going."""
     global _state
     k = kind()
-    if k not in ("windows", "appimage"):
+    if not how(version)["can"]:
         raise UpdateError("This HaRM can't replace itself. Use the command shown instead")
     if not re.fullmatch(r"\d+\.\d+\.\d+", version or ""):
         raise UpdateError("There's no newer version to install")
@@ -103,7 +141,7 @@ def start(version: str, before_restart=lambda: None) -> None:
 def _run(k: str, version: str, before_restart) -> None:
     try:
         _snapshot()
-        (_windows if k == "windows" else _appimage)(version, before_restart)
+        {"windows": _windows, "appimage": _appimage}.get(k, lambda v, b: _package(k, v, b))(version, before_restart)
     except UpdateError as e:
         _set("failed", error=str(e))
     except Exception as e:  # noqa: BLE001  (shown to the person; HaRM keeps running as it was)
@@ -136,9 +174,23 @@ def _open(url: str):
 
 
 def _expected(version: str, name: str) -> str:
-    """The file's SHA-256 from the release's SHA256SUMS.txt."""
+    """The file's SHA-256 from the release's SHA256SUMS.txt, once its signature checks out."""
     with _open(f"{RELEASES}/v{version}/SHA256SUMS.txt") as r:
-        text = r.read(100_000).decode("utf-8", "replace")
+        data = r.read(100_000)
+    try:
+        with _open(f"{RELEASES}/v{version}/SHA256SUMS.txt.minisig") as r:
+            sig = r.read(10_000).decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            raise UpdateError("The release isn't signed, so nothing was installed. Download it from the release page instead") from e
+        raise
+    try:
+        trusted = signing.verify(data, sig)
+    except (signing.SignatureError, ValueError) as e:
+        raise UpdateError(f"The release's signature doesn't check out ({e}), so nothing was installed") from e
+    if trusted != signing.trusted_comment(version):
+        raise UpdateError("The release's signature is for another version, so nothing was installed")
+    text = data.decode("utf-8", "replace")
     for line in text.splitlines():
         m = re.fullmatch(r"([0-9a-fA-F]{64})\s+\*?(.+)", line.strip())
         if m and m.group(2) == name:
@@ -221,6 +273,40 @@ def _appimage(version: str, before_restart) -> None:
         os.replace(new, target)
     finally:
         new.unlink(missing_ok=True)
+    _restart(target, before_restart)
+
+
+# ---------------------------------------------------------------- .deb and .rpm
+
+def _package(k: str, version: str, before_restart) -> None:
+    shutil.rmtree(WORK, ignore_errors=True)
+    WORK.mkdir(mode=0o700, parents=True, exist_ok=True)
+    package = Path(tempfile.mkdtemp(dir=WORK)) / file_name(k, version)
+    _fetch(version, package.name, package)
+    tool = _installer(k, package)
+    if not tool:
+        raise UpdateError("HaRM couldn't find apt-get, dnf or zypper here. Use the command instead")
+    _set("asking")  # the system's password prompt is on the computer's screen now
+    try:
+        p = subprocess.run([shutil.which("pkexec") or "pkexec", *tool], stdin=subprocess.DEVNULL, capture_output=True,
+                           text=True, timeout=900, env=clean_env(), cwd="/")
+    except subprocess.TimeoutExpired:
+        raise UpdateError("Nobody typed the computer's password, so nothing was installed")
+    finally:
+        package.unlink(missing_ok=True)
+    if p.returncode in (126, 127):  # pkexec: the prompt was closed, the password was wrong, or there's no prompt
+        raise UpdateError("The computer didn't get its password, so nothing was installed")
+    if p.returncode != 0:
+        last = ((p.stderr or "").strip() or (p.stdout or "").strip()).splitlines()[-1:]
+        raise UpdateError("Installing didn't work" + (f" ({last[0][:200]})" if last else ""))
+    target = Path(sys.executable).resolve()
+    v = subprocess.run([str(target), "--version"], capture_output=True, text=True, timeout=90, env=clean_env(), cwd="/")
+    if v.returncode != 0 or v.stdout.strip() != version:
+        raise UpdateError("The new version is installed, but this one is still running. Press Restart in the Zom's HaRM app")
+    _restart(target, before_restart)
+
+
+def _restart(target: Path, before_restart) -> None:
     _set("restarting")
     time.sleep(1.5)  # let the page hear about it
     before_restart()

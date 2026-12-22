@@ -838,7 +838,7 @@ Let me know if you need anything else!"""
 
     @test("settings: check interval and the opt-in update check")
     def _():
-        assert c.call("GET", "/settings/app") == {"status_interval": 5, "update_check": False, "ai_enabled": True, "currency": "USD",
+        assert c.call("GET", "/settings/app") == {"status_interval": 5, "update_check": False, "update_asked": False, "ai_enabled": True, "currency": "USD",
                                                    "idle_minutes": 30, "session_hours": 12, "backup_keep": 14, "start_page": "dashboard",
                                                    "site_name": "", "auto_log": True, "terminal": True, "bg_checks": False, "bg_hours": 6, "pve_backup_days": 2, "password_days": 365, "features_off": [],
                                                    "part_location_id": None, "part_rack_id": None,
@@ -1388,6 +1388,22 @@ Let me know if you need anything else!"""
         c.call("POST", "/settings/app", {"features_off": ["vault"]}, expect=400)
         c.call("POST", "/settings/app", {"features_off": "parts"}, expect=400)
         assert c.call("POST", "/settings/app", {"features_off": []})["features_off"] == []
+
+    @test("updates: Home asks once whether to check, and What's new comes from the changelog")
+    def _():
+        u = c.call("GET", "/update-check")
+        assert u["enabled"] is False and u["asked"] is False, u
+        assert c.call("GET", "/update-check?fresh=1")["enabled"] is False  # Check now asks nothing while it's off
+        c.call("POST", "/settings/app", {"update_check": False, "update_asked": True})
+        assert c.call("GET", "/update-check")["asked"] is True
+        c.call("POST", "/settings/app", {"update_asked": False})  # an answer stays an answer
+        assert c.call("GET", "/settings/app")["update_asked"] is True
+        w = c.call("GET", "/whats-new")
+        version = c.call("GET", "/auth/status")["release"]
+        assert w["current"] == version and w["versions"], w
+        top = w["versions"][0]
+        assert top["version"] == version.split("-")[0] and top["notes"].startswith("**") and "\n- " in top["notes"], top
+        assert not any(v["notes"].startswith("##") for v in w["versions"])
 
     @test("device lists get each device's online state")
     def _():

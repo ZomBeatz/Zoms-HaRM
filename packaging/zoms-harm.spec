@@ -17,6 +17,7 @@ a = Analysis(
         (str(ROOT / "branding" / "harm-icon.svg"), "branding"),
         (str(ROOT / "branding" / "harm-icon-256.png"), "branding"),
         (str(ROOT / "launcher" / "check.svg"), "launcher"),
+        (str(ROOT / "CHANGELOG.md"), "."),  # What's new after an update (harm/main.py reads it beside harm/)
     ],
     # uvicorn loads harm.main by name, so list it (and the server packages) for PyInstaller to follow.
     hiddenimports=["harm_launcher", "harm.main", "pyotp", *collect_submodules("harm"), *collect_submodules("uvicorn"), *collect_submodules("websockets")],

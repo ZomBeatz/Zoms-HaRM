@@ -85,6 +85,7 @@ def settings(conn) -> dict:
         conf = {}
     return {"status_interval": int(conf.get("status_interval", DEFAULT_INTERVAL)),
             "update_check": bool(conf.get("update_check", False)),
+            "update_asked": bool(conf.get("update_asked", False)),  # Home asks once whether to check
             "ai_enabled": bool(conf.get("ai_enabled", True)),
             "currency": str(conf.get("currency") or "USD"),
             "idle_minutes": int(conf.get("idle_minutes", IDLE_MINUTES_DEFAULT)),
@@ -115,6 +116,9 @@ def save_settings(conn, changes: dict) -> dict:
         cur["status_interval"] = v
     if "update_check" in changes:
         cur["update_check"] = bool(changes["update_check"])
+        cur["update_asked"] = True
+    if "update_asked" in changes:
+        cur["update_asked"] = cur["update_asked"] or bool(changes["update_asked"])
     for k in ("ai_enabled", "auto_log", "bg_checks", "terminal"):
         if k in changes:
             cur[k] = bool(changes[k])

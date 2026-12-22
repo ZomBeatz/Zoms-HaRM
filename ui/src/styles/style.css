@@ -1193,3 +1193,7 @@ label.check.feature-pick input { margin-top: 3px; }
 .feature-off h3 { margin-top: 0; }
 label.check.feature-pick input { flex-shrink: 0; }
 h2.settings-group { scroll-margin-top: 72px; }
+/* release notes (dialogs/update.tsx) */
+.whats-new ul { margin: 8px 0; padding-left: 20px; }
+.whats-new li { margin: 6px 0; }
+.modal section h3 { margin: 14px 0 4px; font-size: 15px; }

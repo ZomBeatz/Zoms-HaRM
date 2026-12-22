@@ -10,3 +10,7 @@ node_modules/
 .claude/
 demo-site/
 build/
+
+# The release signing key lives in ~/.config/zombeatz/, never here (packaging/SIGNING.md)
+harm-release.key
+*.minisig

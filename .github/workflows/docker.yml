@@ -38,6 +38,8 @@ jobs:
             type=semver,pattern={{version}}
             type=sha,format=short
       - uses: docker/build-push-action@v6
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false  # no .dockerbuild artifact: the release job downloads the run's files
         with:
           context: .
           platforms: linux/amd64,linux/arm64

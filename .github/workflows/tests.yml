@@ -26,6 +26,8 @@ jobs:
         run: python tests/full_test.py
       - name: Unit tests
         run: python tests/unit_test.py
+      - name: Backups and restoring
+        run: python tests/backups_test.py
 
   # The desktop control panel, drawn off-screen (Qt needs a few system libraries for that).
   panel:

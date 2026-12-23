@@ -72,7 +72,7 @@ Want HaRM always on, on a home server, NAS or mini PC? There are two ways. Both 
 
 - **Data** (database, certificates, daily backups) is in `./data` next to the compose file.
 - **Changing the address** later: edit `HARM_CERT_NAMES` and run `docker compose up -d`. The certificate is re-issued, and phones keep trusting it.
-- **Updating:** `docker compose pull && docker compose up -d`. Your `data` folder is kept. `latest` is always the newest published release; pin a version with `:0.3.8`, or use `:edge` for code that isn't released yet.
+- **Updating:** `docker compose pull && docker compose up -d`. Your `data` folder is kept. `latest` is always the newest published release; pin a version with `:0.3.9`, or use `:edge` for code that isn't released yet.
 - **🌐 Web page through SSH** uses ports 8078 to 8087: the `docker-compose.yml` publishes them. With an older one, add `- "8078-8087:8078-8087"` under `ports:`.
 - **Network discovery** (scan / MAC addresses) needs host networking. In `docker-compose.yml`, remove `ports:` and uncomment `network_mode: host`. The UniFi, Proxmox and router-list imports work either way.
 - **Behind your own reverse proxy** (Caddy, Traefik, Nginx Proxy Manager)? Set `HARM_TLS: "0"` and let the proxy handle HTTPS.
@@ -133,7 +133,7 @@ When it's done, HaRM sits on your phone's home screen like an app. Long-press th
 - **📊 Uptime** shows how much of the last day, week or month each device and service answered, worst first. Docker containers count as the services (ports) they publish: **⋯ > Watch its web page** on the host's **Containers** tab adds one.
 - **New devices:** **⋯ > Watch for new devices** scans the networks you tick (leave the guest Wi-Fi out) and lists anything HaRM doesn't know at the top of the Status page, with **+ Add…** and **Ignore**. The first scan only learns what's there.
 - **Certificates:** for https services, HaRM notes when the certificate runs out and warns on **Home** 30 days before.
-- **Alerts** (**Settings > Status and actions > Alerts**): a message by ntfy (a free phone app), email or a webhook when a device or service stops answering, and when it's back. Choose how long to wait first, so a restart doesn't wake you. Press **Send a test** after setting it up. **Quiet hours** hold them overnight and send them together in the morning, and a certificate alert comes 14 days before one runs out. Their passwords are kept encrypted in `alerts.key` in the data folder (not in backups), because alerts are sent while HaRM is locked too.
+- **Alerts** (**Settings > Status and actions > Alerts**): a message by ntfy (a free phone app), email or a webhook when a device or service stops answering, and when it's back. Choose how long to wait first, so a restart doesn't wake you. Press **Send a test** after setting it up. **Quiet hours** hold them overnight and send them together in the morning, and a certificate alert comes 14 days before one runs out. They also tell you when HaRM's own backups stop working. Their passwords are kept encrypted in `alerts.key` in the data folder (not in backups), because alerts are sent while HaRM is locked too.
 - **Wake** sends a Wake-on-LAN packet to an offline device that has a MAC address (Wake-on-LAN must be on in its BIOS). In Docker this needs `network_mode: host`.
 - **⋯ > Full screen** makes it a wall display that keeps itself up to date.
 
@@ -221,14 +221,28 @@ Don't want AI in HaRM at all? Untick **Settings > AI Assist > Use AI features**:
 
 It holds the database, the daily backups (`backups`), HaRM's certificates (`tls`) and its log.
 
-- HaRM **backs itself up daily** and keeps the last 14 (or 7, 30 or 90: **Settings > Data & backups**).
-- **Settings > Data & backups > Download backup** saves a copy whenever you want one. Keep a copy on another drive or computer now and then.
+- HaRM **backs itself up daily** and keeps the last 14 (or 7, 30 or 90: **Settings > Data & backups**). Each backup is opened and checked before it counts. **Back up now** makes today's again, with everything in HaRM at that moment.
+- **Download backup** in the same place saves a copy to your browser's downloads whenever you want one.
+- If a backup doesn't work (a full disk, for example), **Home** says so, and your alerts do too if they're on.
 - **To move HaRM to a new computer**, install it there, press **Stop** in its control panel, and copy the whole data folder over the new one. That brings your devices, logins, certificates (so phones keep trusting it) and backups. Your master password stays the same.
 - **Used an older HaRM from a folder?** The first time the installed app opens, **Bring in data from an older HaRM…** copies that folder's data in for you.
 
+### Restoring a backup
+
+1. Open **Settings > Data & backups**. Press **Restore…** next to a backup, or **Restore from a file…** for one you kept somewhere else.
+2. HaRM shows what's in the backup next to what's in HaRM now.
+3. Enter the master password the backup was made with (usually the one you use now), and a 2FA code if it had 2FA on. Only have its recovery code? **Use the recovery code instead**.
+4. Press **Restore this backup**.
+
+HaRM first saves how it is now, as a backup called **Before a restore**, so you can go back the same way. Backups from older versions work too. Other phones and tabs have to unlock again.
+
+**On a new computer** (the old one died, for example): install HaRM, open it, and on its first screen choose **Used HaRM before? Restore a backup** instead of making a master password. A few things aren't in backups, and HaRM lists the ones you need to do again: phones have to trust the new computer's certificate, and alert passwords and background logins have to be entered again.
+
+**A damaged database** (a failing disk, a power cut): HaRM still starts. It puts the damaged file aside in the data folder and offers your newest backups on its first screen.
+
 ### Copying backups to a second place
 
-**Settings > Data & backups > Copy to a second place** copies each day's backup to another disk, like a NAS share or a USB drive, and keeps the last 7 to 90 there. The folder must be on (or mounted on) the computer HaRM runs on; in Docker, add it under `volumes:` (see `docker-compose.yml`). Logins stay encrypted in the copies.
+**Settings > Data & backups > Copy to a second place** copies each day's backup to another disk, like a NAS share or a USB drive, and keeps the last 7 to 90 there. Each copy is compared with the original. HaRM notices when the share or drive isn't connected (even if its empty folder is still there), warns when the folder is on HaRM's own disk, and says so on **Home** when no copy arrived for two days. Give each HaRM a folder of its own. The folder must be on (or mounted on) the computer HaRM runs on; in Docker, add it under `volumes:` (see `docker-compose.yml`). Logins stay encrypted in the copies.
 
 ## Uninstalling
 
@@ -249,6 +263,9 @@ HaRM has these steps built in too: **Help & Guide > Troubleshooting**, the **Sho
 | "Port in use" | Another program uses port 8077. Change **Port** in the control panel's settings. |
 | HaRM won't start | Open **Server log** at the bottom of the control panel. It shows the reason. |
 | Forgot the master password | On the unlock screen choose **Use the recovery code**. |
+| Deleted or changed something by mistake | Restore a backup from before: **Settings > Data & backups > Restore…**. How HaRM is now is saved first. |
+| HaRM says its database was damaged | A failing disk or a power cut can do that. Press **Restore…** next to the newest backup on that screen. The damaged file is kept in the data folder. Check the disk too. |
+| "The second place" gets no copies | Is the NAS share or drive connected on the computer HaRM runs on? **Copy now** in **Settings > Data & backups** tries again and says what's wrong. |
 | Status says Offline, but the device is on | Its firewall blocks every port HaRM tries, and ping. Add a service with an open port on its **Network** tab (HaRM tries those first), or allow ping. |
 | Alerts don't arrive | Press **Send a test** in **Settings > Status and actions > Alerts**; the list under it shows why each one failed. For Gmail or Outlook, use an app password. ntfy: check the phone is subscribed to exactly the same topic. |
 | An action says the machine "only speaks an older kind of SSH" | Edit the action and tick **Older SSH**. If it still fails, paste the `-o …` settings from an ssh command that works into **Other SSH settings**. |

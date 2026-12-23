@@ -19,7 +19,7 @@ import tempfile
 import threading
 import time
 from contextlib import asynccontextmanager
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse, urlsplit
 
@@ -29,7 +29,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Stre
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 
-from . import __version__, ai, aiproviders, alerts, certs, collect, crypto, db, demosim, discover, docker, files, machine, monitor, netwatch, pcbuild, power, proxmox, remote, screens, sshkey, terminal, tunnels, units, updater, upkeep, vaultio, vnc
+from . import __version__, ai, aiproviders, alerts, backups, certs, collect, crypto, db, demosim, discover, docker, files, machine, monitor, netwatch, pcbuild, power, proxmox, remote, screens, sshkey, terminal, tunnels, units, updater, upkeep, vaultio, vnc
 from .models import ENTITIES, ENUMS, iface_order
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -48,6 +48,7 @@ APP_NAME = "Zom's HaRM"
 # The demos (scripts/demo.py and the online one) use made-up addresses that could belong to real
 # devices on the network they run on, so they never check, wake or run actions for real.
 DEMO = os.environ.get("HARM_DEMO") == "1"
+AUTO_BACKUP = os.environ.get("HARM_AUTO_BACKUP", "1") != "0"
 
 
 def _demo_machine(host: str) -> dict | None:
@@ -76,89 +77,21 @@ if DEMO:  # commands, actions, the terminal and Files answer from pretend machin
     aiproviders.ask = demosim.ai_reply
 
 
-BACKUP_DIR = db.DB_PATH.parent / "backups"
-
-
-def auto_backup() -> str | None:
-    """Daily snapshot into data/backups (secrets stay encrypted); keeps as many as Settings says."""
-    BACKUP_DIR.mkdir(mode=0o700, exist_ok=True)
-    target = BACKUP_DIR / f"harm-{datetime.now():%Y%m%d}.db"
-    if target.exists():
-        return None
-    conn = db.connect()
-    try:
-        conn.execute("VACUUM INTO ?", (str(target),))
-        keep = monitor.settings(conn)["backup_keep"]
-    finally:
-        conn.close()
-    os.chmod(target, 0o600)
-    for old in sorted(BACKUP_DIR.glob("harm-*.db"))[:-keep]:
-        old.unlink(missing_ok=True)
-    return target.name
-
-
-COPY_KEEP = (7, 14, 30, 90)
-
-
-def _copy_conf(conn) -> dict:
-    try:
-        return {"dir": "", "keep": 14, "last": None, **json.loads(db.get_meta(conn, "backup_copy") or "{}")}
-    except ValueError:
-        return {"dir": "", "keep": 14, "last": None}
-
-
-def copy_backup() -> dict | None:
-    """Copy the newest daily backup to the second place (a NAS share or USB drive mounted on this
-    computer), and keep the newest `keep` there. Returns what happened, or None when it's not set up."""
-    conn = db.connect()
-    try:
-        conf = _copy_conf(conn)
-        if not conf["dir"]:
-            return None
-        target = Path(conf["dir"])
-        result = {"at": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()), "ok": False}
-        try:
-            auto_backup()
-            newest = sorted(BACKUP_DIR.glob("harm-*.db"))[-1:]
-            if not newest:
-                raise OSError("There's no backup to copy yet")
-            src = newest[0]
-            if not target.is_dir():
-                raise OSError(f"{target} isn't there. Is the drive or share connected?")
-            dest = target / src.name
-            if not dest.exists() or dest.stat().st_size != src.stat().st_size:
-                tmp = target / (src.name + ".part")
-                shutil.copyfile(src, tmp)
-                os.replace(tmp, dest)
-            for old in sorted(target.glob("harm-*.db"))[:-int(conf["keep"])]:
-                old.unlink(missing_ok=True)
-            result.update(ok=True, file=src.name, copies=len(list(target.glob("harm-*.db"))))
-        except OSError as e:
-            result["error"] = str(e.strerror or e) if isinstance(e, OSError) and e.strerror else str(e)
-        conf["last"] = result
-        db.set_meta(conn, "backup_copy", json.dumps(conf))
-        conn.commit()
-        return result
-    finally:
-        conn.close()
-
-
-def _housekeeping(stop: threading.Event, backups: bool) -> None:
+def _housekeeping(stop: threading.Event, daily: bool) -> None:
     """Hourly: forget expired sessions; make the daily backup if it's due, and copy it to the second place."""
     while not stop.is_set():
         purge_sessions()
-        if backups:
+        if daily:
             try:
-                auto_backup()
-                copy_backup()
+                backups.run()
             except Exception as e:  # never take the app down over a backup
-                print(f"auto-backup failed: {e}")
+                print(f"backups: {e}")
         stop.wait(3600)
 
 
 @asynccontextmanager
 async def lifespan(_app):
-    db.init()
+    backups.open_or_set_aside()
     sshkey.sweep()
     updater.sweep()
     conn = db.connect()
@@ -167,8 +100,7 @@ async def lifespan(_app):
     finally:
         conn.close()
     stop = threading.Event()
-    threading.Thread(target=_housekeeping, args=(stop, os.environ.get("HARM_AUTO_BACKUP", "1") != "0"),
-                     daemon=True).start()
+    threading.Thread(target=_housekeeping, args=(stop, AUTO_BACKUP), daemon=True).start()
     background = os.environ.get("HARM_MONITOR", "1") != "0" and not DEMO
     tasks = [asyncio.create_task(monitor.run_forever()), asyncio.create_task(netwatch.run_forever())] if background else []
     yield
@@ -713,6 +645,7 @@ def auth_status(request: Request, conn=Depends(get_db)):
         "version": APP_VERSION,
         "release": __version__,
         "demo": DEMO,
+        "damaged": db.get_meta(conn, "damaged"),  # the old database couldn't be opened (backups.py): its file name
     }
 
 
@@ -738,6 +671,7 @@ async def auth_setup(request: Request, response: Response, conn=Depends(get_db))
         raise HTTPException(409, "Already set up")
     db.set_meta(conn, "pw", json.dumps(crypto.wrap_dek(pw, dek, "pw")))
     db.set_meta(conn, "rc", json.dumps(crypto.wrap_dek(rc, dek, "rc")))
+    db.set_meta(conn, "damaged", None)
     audit(conn, request, "setup")
     conn.commit()
     _set_cookie(request, response, _new_session(dek, client_ip(request)))
@@ -966,7 +900,15 @@ def dashboard(_s=Depends(require_session), conn=Depends(get_db)):
         "power": power.warnings(conn),
         "new_on_network": len(netwatch.pending(conn)),
         "maintenance": maintenance_summary(conn),
+        "backup": backups.problems(conn),
+        "backup_ask": _ask_second_place(conn, counts),
     }
+
+
+def _ask_second_place(conn, counts: dict) -> bool:
+    """Home asks once for a second place for the backups, when there's something in HaRM to lose."""
+    return (AUTO_BACKUP and not DEMO and counts["devices"] + counts["components"] + counts["credentials"] >= 5
+            and not monitor.settings(conn)["backup_asked"] and not backups.copy_conf(conn)["dir"])
 
 
 @app.get("/api/search")
@@ -1024,23 +966,19 @@ def audit_log(limit: int = 300, _s=Depends(require_session), conn=Depends(get_db
 
 @app.get("/api/backup")
 def backup(request: Request, _s=Depends(require_session), conn=Depends(get_db)):
-    """Consistent SQLite snapshot. Secrets inside remain encrypted."""
+    """The whole database in one file, checked. Secrets inside remain encrypted."""
     tmpdir = tempfile.mkdtemp(prefix="harm-backup-")
-    path = os.path.join(tmpdir, "harm.db")
-    conn.execute("VACUUM INTO ?", (path,))
+    path = Path(tmpdir) / "harm.db"
+    try:
+        backups.snapshot(path)
+    except (OSError, sqlite3.Error, backups.BackupError) as e:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+        raise HTTPException(500, f"The backup didn't work: {backups._why(e)}")
     audit(conn, request, "backup_downloaded")
     conn.commit()
-
-    def cleanup():
-        try:
-            os.remove(path)
-            os.rmdir(tmpdir)
-        except OSError:
-            pass
-
     name = f"harm-backup-{datetime.now():%Y%m%d-%H%M%S}.db"
     return FileResponse(path, filename=name, media_type="application/octet-stream",
-                        background=BackgroundTask(cleanup))
+                        background=BackgroundTask(shutil.rmtree, tmpdir, ignore_errors=True))
 
 
 @app.get("/api/export/{entity}.csv")
@@ -3788,12 +3726,11 @@ def _runs_on() -> str:
 
 @app.get("/api/meta/capabilities")
 def capabilities(request: Request, _s=Depends(require_session), conn=Depends(get_db)):
-    backups = sorted(BACKUP_DIR.glob("harm-*.db"), reverse=True) if BACKUP_DIR.exists() else []
     collect_dir = STATIC / "collect"
     sha = {f.suffix[1:]: hashlib.sha256(f.read_bytes()).hexdigest() for f in collect_dir.glob("harm-collect.*")}
     return {**_tools(), "ca_cert": (db.DB_PATH.parent / "tls" / "harm-ca.crt").is_file(), "collect_sha256": sha,
             "phone_urls": _phone_urls(request),
-            "backups": [{"name": b.name, "size": b.stat().st_size} for b in backups], "backup_dir": str(BACKUP_DIR),
+            "backup_dir": str(backups.DIR),
             "platform": "windows" if os.name == "nt" else "unix", "runs_on": _runs_on(),
             **{k: v for k, v in monitor.settings(conn).items() if k in ("currency", "start_page", *monitor.NEW_ITEM_DEFAULTS)},
             "ai": monitor.settings(conn)["ai_enabled"], "terminal": monitor.settings(conn)["terminal"],
@@ -4850,42 +4787,99 @@ async def netwatch_mark(sid: int, request: Request, _s=Depends(require_session),
 
 
 # ---------------------------------------------------------------------------
-# Copying backups to a second place
+# Backups: the list, the second place, and restoring one (harm/backups.py)
 # ---------------------------------------------------------------------------
+
+_copy_look: dict = {"task": None}  # a look at the second place that hasn't come back (a share that hangs)
+
+
+async def _copies(folder: str) -> tuple[list[dict], str]:
+    """The backups on the second place. A share that doesn't answer never holds up the page."""
+    old = _copy_look["task"]
+    if old and not old.done():
+        return [], "isn't answering"
+
+    def look():
+        return backups.listing(Path(folder), "copy") if Path(folder).is_dir() else None
+
+    task = _copy_look["task"] = asyncio.ensure_future(asyncio.to_thread(look))
+    done, _ = await asyncio.wait([task], timeout=4)
+    if not done:
+        return [], "isn't answering"
+    found = task.result()
+    return (found, "") if found is not None else ([], "isn't connected")
+
+
+def _demo_backups() -> list[dict]:
+    days = [datetime.now(timezone.utc).replace(hour=0, minute=4, second=0) - timedelta(days=n) for n in range(14)]
+    return [{"id": f"here:harm-{d:%Y%m%d}.db", "name": f"harm-{d:%Y%m%d}.db", "kind": "daily", "place": "here",
+             "size": 16_300_000 - 4096 * n, "at": d.strftime(backups.TS)} for n, d in enumerate(days)]
+
+
+def _backup_error(e: backups.BackupError, code: int = 400) -> HTTPException:
+    return HTTPException(code, str(e))
+
+
+@app.get("/api/backups")
+async def backups_get(request: Request, conn=Depends(get_db)):
+    """The backups that can be restored, newest first. Before HaRM is set up (a new computer, or a
+    database that was damaged) anyone may see which ones there are, but not what's in them."""
+    first = not _is_setup(conn)
+    if not first:
+        require_session(request)
+    here = _demo_backups() if DEMO else await asyncio.to_thread(backups.listing, backups.DIR, "here")
+    if first:
+        return {"backups": here, "damaged": db.get_meta(conn, "damaged")}
+    conf = backups.copy_conf(conn)
+    there, copy_error = await _copies(conf["dir"]) if conf["dir"] and not DEMO else ([], "")
+    names = {b["name"] for b in there}
+    return {"backups": sorted([{**b, "copied": b["name"] in names} for b in here]
+                              + [b for b in there if b["name"] not in {x["name"] for x in here}],
+                              key=lambda b: b["at"], reverse=True),
+            "dir": str(backups.DIR), "auto": AUTO_BACKUP, "copy": conf, "copy_error": copy_error,
+            "problems": backups.problems(conn)}
+
+
+@app.post("/api/backups")
+async def backups_make(request: Request, _s=Depends(require_session), conn=Depends(get_db)):
+    """Back up now."""
+    if DEMO:  # as if it did: the demo's list is made up
+        return {"file": _demo_backups()[0]["name"]}
+    try:
+        r = await asyncio.to_thread(backups.make_now)
+    except backups.BackupError as e:
+        raise _backup_error(e, 500)
+    audit(conn, request, "backup_made", None, None, r["file"])
+    conn.commit()
+    return r
+
 
 @app.get("/api/backup-copy")
 def backup_copy_get(_s=Depends(require_session), conn=Depends(get_db)):
-    return _copy_conf(conn)
+    return backups.copy_conf(conn)
 
 
 @app.post("/api/backup-copy")
 async def backup_copy_set(request: Request, _s=Depends(require_session), conn=Depends(get_db)):
     body = await body_json(request)
-    conf = _copy_conf(conn)
+    conf = backups.copy_conf(conn)
     folder = str(body.get("dir") or "").strip()
-    keep = int(body.get("keep") or conf["keep"])
-    if keep not in COPY_KEEP:
+    try:
+        keep = int(body.get("keep") or conf["keep"])
+    except (TypeError, ValueError):
         raise HTTPException(400, "keep: 7, 14, 30 or 90")
-    if folder and DEMO:  # nothing is written: the folder is only remembered
-        if not (folder.startswith("/") or re.match(r"^[A-Za-z]:\\", folder)):
+    if DEMO:  # nothing is written: the folder is only remembered
+        if keep not in backups.COPY_KEEP:
+            raise HTTPException(400, "keep: 7, 14, 30 or 90")
+        if folder and not (folder.startswith("/") or re.match(r"^[A-Za-z]:\\", folder)):
             raise HTTPException(400, "dir: enter the whole path, like /mnt/nas/harm-backups or D:\\HaRM backups")
-    elif folder:
-        p = Path(folder).expanduser()
-        if not p.is_absolute():
-            raise HTTPException(400, "dir: enter the whole path, like /mnt/nas/harm-backups or D:\\HaRM backups")
-        if not p.is_dir():
-            raise HTTPException(400, f"dir: {p} doesn't exist on the HaRM computer. Connect the drive or share, or create the folder")
-        if p.resolve() == BACKUP_DIR.resolve():
-            raise HTTPException(400, "dir: that's where HaRM already keeps its backups. Pick another disk")
+        conf.update(dir=folder, keep=keep)
+        db.set_meta(conn, "backup_copy", json.dumps(conf))
+    else:
         try:
-            probe = p / ".harm-write-test"
-            probe.write_bytes(b"ok")
-            probe.unlink()
-        except OSError as e:
-            raise HTTPException(400, f"dir: HaRM can't write there ({e.strerror or e})")
-        folder = str(p)
-    conf.update(dir=folder, keep=keep)
-    db.set_meta(conn, "backup_copy", json.dumps(conf))
+            conf = await asyncio.to_thread(backups.set_copy, conn, folder, keep)
+        except backups.BackupError as e:
+            raise _backup_error(e)
     audit(conn, request, "settings", None, None, f"backup copies: {folder or 'off'}")
     conn.commit()
     return conf
@@ -4894,17 +4888,148 @@ async def backup_copy_set(request: Request, _s=Depends(require_session), conn=De
 @app.post("/api/backup-copy/run")
 async def backup_copy_run(_s=Depends(require_session), conn=Depends(get_db)):
     if DEMO:  # as if it copied: nothing is written
-        conf = _copy_conf(conn)
+        conf = backups.copy_conf(conn)
         if not conf["dir"]:
             raise HTTPException(400, "Choose a folder first")
-        r = {"at": upkeep.now(), "ok": True, "file": f"harm-{datetime.now(timezone.utc):%Y-%m-%d}.db", "copies": min(int(conf["keep"]), 7)}
+        r = {"at": upkeep.now(), "ok": True, "file": f"harm-{datetime.now(timezone.utc):%Y%m%d}.db", "copies": min(int(conf["keep"]), 7)}
         db.set_meta(conn, "backup_copy", json.dumps({**conf, "last": r}))
         conn.commit()
         return r
-    r = await asyncio.to_thread(copy_backup)
+    r = await asyncio.to_thread(backups.copy, True)
     if r is None:
         raise HTTPException(400, "Choose a folder first")
     return r
+
+
+NO_RESTORE_DEMO = "The demo doesn't restore backups. In your own HaRM, this puts everything back to how it was in the backup"
+
+
+def _may_restore(request: Request, conn) -> bool:
+    """Whoever is signed in may restore, and anyone on a HaRM that isn't set up yet (like setting it
+    up: there's nothing in it, and the backup's own password is still needed). True when it's set up."""
+    if DEMO:
+        raise HTTPException(400, NO_RESTORE_DEMO)
+    if not _is_setup(conn):
+        return False
+    require_session(request)
+    return True
+
+
+@app.post("/api/backups/upload")
+async def backups_upload(request: Request, conn=Depends(get_db)):
+    """A backup from the browser, to look at and restore. It's deleted after an hour if it isn't."""
+    _may_restore(request, conn)
+    token, path = backups.new_upload()
+    size = 0
+    try:
+        with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600), "wb") as f:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > backups.MAX_UPLOAD:
+                    raise backups.BackupError("That file is too big to be a HaRM backup")
+                f.write(chunk)
+        info = await asyncio.to_thread(backups.inspect, path)
+    except backups.BackupError as e:
+        backups.drop_upload(token)
+        raise _backup_error(e)
+    except OSError as e:
+        backups.drop_upload(token)
+        raise HTTPException(500, f"HaRM couldn't save the file: {backups._why(e)}")
+    except BaseException:  # the browser went away halfway
+        backups.drop_upload(token)
+        raise
+    return {"id": f"upload:{token}", **info, "now": backups.counts(conn)}
+
+
+@app.post("/api/backups/inspect")
+async def backups_inspect(request: Request, conn=Depends(get_db)):
+    """What's in a backup, next to what's in HaRM now. Before setup: only whether it needs a 2FA code."""
+    body = await body_json(request)
+    ready = _may_restore(request, conn)
+    try:
+        path = await asyncio.to_thread(backups.find, conn, str(body.get("id") or ""))
+        info = await asyncio.to_thread(backups.inspect, path)
+    except backups.BackupError as e:
+        raise _backup_error(e)
+    if not ready and not str(body.get("id")).startswith("upload:"):
+        return {"id": body["id"], "at": info["at"], "totp": info["totp"], "size": info["size"]}
+    return {"id": body["id"], **info, "now": backups.counts(conn)}
+
+
+@app.post("/api/backups/restore")
+async def backups_restore(request: Request, response: Response, conn=Depends(get_db)):
+    """Put HaRM back to how it was in a backup. It has to open first, with the master password it was
+    made with (and its 2FA code), or its recovery code: nobody ends up in front of a HaRM they can't open."""
+    body = await body_json(request)
+    ready = _may_restore(request, conn)
+    ip = client_ip(request)
+    _check_rate(ip)
+    ref, code = str(body.get("id") or ""), str(body.get("recovery_code") or "").strip()
+
+    def open_it(b) -> bytes | None:
+        try:
+            if code:
+                rec = db.get_meta(b, "rc")
+                return crypto.unwrap_dek(crypto.normalize_recovery_code(code), json.loads(rec), "rc") if rec else None
+            return crypto.unwrap_dek(str(body.get("password") or ""), json.loads(db.get_meta(b, "pw")), "pw")
+        except (ValueError, KeyError, TypeError):  # not something HaRM wrote
+            raise backups.BackupError("That backup's master password record is damaged. Try another one")
+
+    def work() -> tuple:
+        with backups.prepared(backups.find(conn, ref)) as b:
+            at = backups._json(db.get_meta(b, "backup_info")).get("at")
+            dek = open_it(b)
+            if dek is None:
+                return None, None, at, "That recovery code doesn't open this backup" if code else \
+                    "That password doesn't open this backup. Use the master password you had when it was made"
+            if not code and not _verify_login_totp(b, dek, body.get("totp")):
+                return None, None, at, "That 2FA code didn't work. Wait for the next one and try again"
+            audit(b, request, "backup_restored", None, None, ref.partition(":")[2] if not ref.startswith("upload:") else "from a file")
+            # Everyone is signed out while it's put in: a page still open must not save into the restored data.
+            with _sessions_lock:
+                before = dict(_sessions)
+                _sessions.clear()
+            try:
+                if not ready and _is_setup(conn):  # someone set it up meanwhile: now only they may
+                    raise backups.BackupError("HaRM was set up in the meantime. Unlock it, then restore the backup in Settings")
+                undo = backups.put_in(b)
+            except BaseException:
+                with _sessions_lock:
+                    _sessions.update(before)
+                raise
+            return dek, undo, at, ""
+
+    try:  # not while a check is writing what it found
+        await asyncio.wait_for(monitor._full_lock.acquire(), 30)
+    except asyncio.TimeoutError:
+        raise HTTPException(409, "HaRM is busy checking your devices. Try again in a minute")
+    try:
+        dek, undo, at, wrong = await asyncio.to_thread(work)
+    except backups.BackupError as e:
+        raise _backup_error(e)
+    finally:
+        monitor._full_lock.release()
+    if wrong:
+        _record_fail(ip)
+        raise HTTPException(403, wrong)
+    _record_ok(ip)
+    _drop_all_sessions()  # and whoever unlocked the old data in the moment it took
+    for m in (terminal, files, tunnels):  # everyone was signed out
+        m.reap(_owner_alive)
+    monitor._last_full = 0.0  # check what's online soon: the backup's states are old
+    if ref.startswith("upload:"):
+        backups.drop_upload(ref[7:])
+    fresh = db.connect()
+    try:
+        _load_limits(fresh)
+        again = backups.enter_again(fresh)
+    finally:
+        fresh.close()
+    if code:  # the lock screen's recovery form sets a new master password with the same code
+        response.delete_cookie(COOKIE, path="/")
+    else:
+        _set_cookie(request, response, _new_session(dek, ip))
+    return {"ok": True, "at": at, "undo": undo, "recover": bool(code), "enter_again": again}
 
 
 # ---------------------------------------------------------------------------

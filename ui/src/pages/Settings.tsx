@@ -9,6 +9,7 @@ import { A, Badge, Btn, Card, KV, PageHead, Small, type Kid } from '../ui/bits';
 import { formDialog } from '../ui/form';
 import { editAlerts, editNetwatch, testAlerts } from '../dialogs/watch';
 import { AiSettingsCard } from '../dialogs/ai';
+import { BackupCards } from '../dialogs/backups';
 import { addKeyDialog, swapKeyDialog } from '../dialogs/sshkey';
 import { installApp, phoneAppHelp } from '../dialogs/phone';
 import { showRecoveryCode } from '../app/Auth';
@@ -271,15 +272,15 @@ export default function Settings({ s = null }: { s?: string | null }) {
   useSettingsFilter(find);
   useSectionLink(s);
   const q = useLoad(async () => {
-    const [auth, caps, app, alerts, netwatch, backupCopy] = await Promise.all([api('GET', '/auth/status'), GET('/meta/capabilities'),
-      GET('/settings/app').catch(() => ({})), GET('/alerts').catch(() => ({})), GET('/netwatch').catch(() => ({})), GET('/backup-copy').catch(() => ({}))]);
+    const [auth, caps, app, alerts, netwatch] = await Promise.all([api('GET', '/auth/status'), GET('/meta/capabilities'),
+      GET('/settings/app').catch(() => ({})), GET('/alerts').catch(() => ({})), GET('/netwatch').catch(() => ({}))]);
     S.auth = auth; S.caps = caps;
     FMT.currency = caps.currency || 'USD';
-    return { auth, caps, app, alerts, netwatch, backupCopy };
+    return { auth, caps, app, alerts, netwatch };
   });
   const installPrompt = useApp(s => s.installPrompt);
   if (!q.data) return <Pending q={q} />;
-  const { auth, caps, app, alerts: a, netwatch: n, backupCopy: c } = q.data;
+  const { auth, caps, app, alerts: a, netwatch: n } = q.data;
   const back = q.reload;
   const saveApp = async (changes: Row) => {
     try { await api('POST', '/settings/app', changes); toast('Saved'); back(); } catch (e) { toast((e as Error).message, 'bad'); }
@@ -368,7 +369,7 @@ export default function Settings({ s = null }: { s?: string | null }) {
         <p className="muted small">The old code stops working as soon as you make a new one.</p>
       </div></Card>
     </Group>
-    <Group title="Phones & tablets">
+    <Group title="Phones & tablets" id="phones">
       <Card title="Phone app"><div>
         <p>Put HaRM on your phone’s home screen so it opens like an app, with shortcuts for scanning, devices and tasks. Both need to be on the same Wi‑Fi.</p>
         <div className="inline"><Btn label="How to connect a phone…" onClick={phoneAppHelp} cls="primary" />
@@ -445,36 +446,8 @@ export default function Settings({ s = null }: { s?: string | null }) {
       </div></Card>
       {app.ai_enabled !== false ? <AiSettingsCard /> : null}
     </Group>
-    <Group title="Data & backups">
-      <Card title="Automatic backups"><div>
-        <p>HaRM saves a copy every day. Saved logins stay encrypted inside.</p>
-        <label className="disc-field"><span>Keep</span>
-          <select aria-label="Backups to keep" value={app.backup_keep} onChange={e => saveApp({ backup_keep: +e.target.value })}>
-            {[7, 14, 30, 90].map(n => <option key={n} value={n}>{`The last ${n} days`}</option>)}</select></label>
-        {caps.backups?.length ? <ul className="plain">{caps.backups.slice(0, 5).map((b: Row) => <li key={b.name} className="mono small">{`${b.name} · ${(b.size / 1e6).toFixed(1)} MB`}</li>)}</ul>
-          : <p className="muted small">The first one is made a few seconds after the server starts.</p>}
-        <p className="muted small">{`Kept on the HaRM computer in ${caps.backup_dir || 'data/backups'}. Copy that folder to another disk now and then.`}</p>
-      </div></Card>
-      <Card title="Copy to a second place"><div>
-        <p>Each day’s backup is also copied to another disk, so one dead drive can’t take everything with it.</p>
-        {c.dir ? <p><span className="badge ok">On</span> To <span className="mono">{c.dir}</span>{`, keeping the last ${c.keep}.`}</p> : <p><span className="badge muted">Off</span></p>}
-        {c.last ? <p className="small">{c.last.ok ? <span className="ok-text">{`✓ Copied ${c.last.file} ${timeAgo(c.last.at)}`}</span> : <span className="bad-text">{`✗ ${timeAgo(c.last.at)}: ${c.last.error}`}</span>}</p> : null}
-        <div className="inline"><Btn label="Choose a folder…" cls="primary" onClick={() => formDialog({
-          title: 'Copy backups to a second place', rec: { dir: c.dir || '', keep: String(c.keep || 14) },
-          fields: [
-            { k: 'dir', label: 'Folder on the HaRM computer', wide: true, raw: true, ph: caps.platform === 'windows' ? 'D:\\HaRM backups' : '/mnt/nas/harm-backups',
-              help: 'A NAS share or USB drive connected to the computer HaRM runs on. Leave it empty to stop copying. In Docker, mount the folder into the container first.' },
-            { k: 'keep', label: 'Keep', type: 'select', required: true, options: [7, 14, 30, 90].map(x => ({ value: String(x), label: `The last ${x} copies` })) },
-          ],
-          submit: v => api('POST', '/backup-copy', { dir: v.dir || '', keep: +v.keep }),
-          onDone: async r => { toast(r.dir ? 'Saved. Copying now…' : 'Copying is off'); if (r.dir) await api('POST', '/backup-copy/run', {}).catch(() => {}); back(); },
-        })} />
-          {c.dir ? <Btn label="Copy now" onClick={async () => {
-            try { const r = await api('POST', '/backup-copy/run', {}); toast(r.ok ? `Copied ${r.file}` : r.error, r.ok ? 'ok' : 'bad'); } catch (e) { toast((e as Error).message, 'bad'); }
-            back();
-          }} /> : null}</div>
-        <p className="muted small">Logins stay encrypted in the copies, like in every backup.</p>
-      </div></Card>
+    <Group title="Data & backups" id="backups">
+      <BackupCards app={app} save={saveApp} />
       <Card title="Download a backup"><div>
         <p>The whole database in one file. Saved logins stay encrypted and only open with your master password or recovery code.</p>
         <a className="button primary" href="/api/backup">⬇ Download backup (.db)</a>

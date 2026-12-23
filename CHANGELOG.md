@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.9
+
+**Restore a backup inside HaRM, and backups you can count on.**
+
+- **Restore a backup:** Settings > Data & backups shows what's in each backup next to what's in HaRM now, and puts it back once you enter its master password.
+- **On a new computer:** the first screen takes a backup file, so you don't start empty when the old computer is gone.
+- **Undo included:** HaRM saves how it was before every restore, in the same list.
+- **Told when a backup fails:** Home and your alerts say so when the daily backup doesn't work or copies stop reaching the second place.
+- **A damaged database:** HaRM still starts, keeps the damaged file, and offers your newest backups on its first screen.
+- **Back up now** makes today's backup again with everything in HaRM at that moment, and so does Copy now.
+- **A second place for backups:** Home asks once whether to copy them to a NAS share or USB drive.
+- Fixed: a power cut or a full disk during the daily backup could leave half a backup that counted as that day's, so each one is now checked first.
+- Fixed: with the NAS share or drive not connected, copies could land in its empty folder on HaRM's own disk and still say Copied.
+- Fixed: a downloaded backup kept in the backups folder was copied to the second place instead of the newest one, and could push out daily ones.
+- Fixed: two HaRMs copying to the same folder overwrote and deleted each other's backups, so the second one is now refused.
+- Fixed: opening and closing a dialog on a long page no longer takes you back to the top.
+
 ## 0.3.8
 
 **Update HaRM from its control panel, even while the server is stopped.**

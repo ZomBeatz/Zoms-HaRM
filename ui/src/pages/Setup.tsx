@@ -136,7 +136,7 @@ function Security() {
       <Card title="Recovery code"><p>You saw a recovery code when you created your password. It is the only way back in if you forget the password. Store it offline. Lost it? Make a new one in <A href="#/settings">Settings</A>.</p></Card>
       <Card title="Two-factor unlock"><div><p>{S.auth?.totp_enabled ? '2FA is on.' : 'Recommended: require a code from an authenticator app to unlock HaRM.'}</p>
         {S.auth?.totp_enabled ? null : <a className="button primary" href="#/settings">Turn on 2FA in Settings</a>}</div></Card>
-      <Card title="Backups"><p>Download a backup from <A href="#/settings">Settings</A> now and then. Logins inside it stay encrypted.</p></Card>
+      <Card title="Backups"><p>HaRM saves one every day. Have them copied to a NAS share or USB drive too, in <A href="#/settings?s=backups">Settings &gt; Data &amp; backups</A>. Logins inside stay encrypted.</p></Card>
       <Card title="Phone & scanning"><div><p>{secure ? '✓ This connection is HTTPS, so live camera scanning works.' : 'You’re on plain HTTP. Photo scanning works, but live camera scanning needs HTTPS.'}</p>
         <a className="button" href="#/help?s=mobile">How to use HaRM on your phone</a></div></Card>
     </div>

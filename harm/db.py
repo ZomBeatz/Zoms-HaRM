@@ -563,19 +563,22 @@ def _normalize_capacities(conn) -> None:
             conn.execute("UPDATE components SET capacity = ? WHERE id = ?", (new, r[0]))
 
 
-def connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH, timeout=10, check_same_thread=False)
+def connect(path: Path | None = None) -> sqlite3.Connection:
+    conn = sqlite3.connect(path or DB_PATH, timeout=10, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA busy_timeout = 10000")
     return conn
 
 
-def init() -> None:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    os.chmod(DB_PATH.parent, 0o700)
-    new = not DB_PATH.exists()
-    conn = connect()
+def init(path: Path | None = None) -> None:
+    """Create HaRM's database, or bring one from an older version up to date. `path` is for a backup
+    that's being restored: it's upgraded before it replaces anything."""
+    target = path or DB_PATH
+    target.parent.mkdir(parents=True, exist_ok=True)
+    os.chmod(target.parent, 0o700)
+    new = not target.exists()
+    conn = connect(target)
     try:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA)
@@ -590,7 +593,7 @@ def init() -> None:
     finally:
         conn.close()
     if new:
-        os.chmod(DB_PATH, 0o600)
+        os.chmod(target, 0o600)
 
 
 def get_meta(conn: sqlite3.Connection, key: str) -> str | None:

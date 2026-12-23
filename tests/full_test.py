@@ -838,7 +838,7 @@ Let me know if you need anything else!"""
 
     @test("settings: check interval and the opt-in update check")
     def _():
-        assert c.call("GET", "/settings/app") == {"status_interval": 5, "update_check": False, "update_asked": False, "ai_enabled": True, "currency": "USD",
+        assert c.call("GET", "/settings/app") == {"status_interval": 5, "update_check": False, "update_asked": False, "backup_asked": False, "ai_enabled": True, "currency": "USD",
                                                    "idle_minutes": 30, "session_hours": 12, "backup_keep": 14, "start_page": "dashboard",
                                                    "site_name": "", "auto_log": True, "terminal": True, "bg_checks": False, "bg_hours": 6, "pve_backup_days": 2, "password_days": 365, "features_off": [],
                                                    "part_location_id": None, "part_rack_id": None,

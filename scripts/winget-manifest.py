@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make the winget files for a published release, to hand in HaRM to winget the first time.
 
-    python3 scripts/winget-manifest.py 0.3.8      (see packaging/winget/README.md)
+    python3 scripts/winget-manifest.py 0.3.9      (see packaging/winget/README.md)
 
 Writes dist/winget/ZomBeatz/ZomsHaRM/<version>/. Later versions don't need this: after-release.yml
 opens winget's pull request for each one.

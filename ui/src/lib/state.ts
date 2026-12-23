@@ -35,6 +35,7 @@ export const S = {
   statusPrev: null as Map<number, string> | null,
   statusPrevSvc: null as Map<number, string> | null,
   brandClicks: [] as number[],
+  authMode: '' as '' | 'recover',  // what the lock screen opens on, once (after restoring with a recovery code)
 };
 
 export type Screen = 'boot' | 'auth' | 'app' | 'error';

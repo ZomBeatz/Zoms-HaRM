@@ -45,7 +45,7 @@ import zipfile
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import __version__, db, signing
+from . import __version__, backups, db, signing
 
 REPO = "https://github.com/ZomBeatz/Zoms-HaRM"
 RELEASES = f"{REPO}/releases/download"
@@ -216,16 +216,7 @@ def _snapshot() -> None:
     """A copy of the database as it was before the update (secrets inside stay encrypted)."""
     if not db.DB_PATH.exists():  # updated from the control panel before HaRM's first start
         return
-    folder = db.DB_PATH.parent / "backups"
-    folder.mkdir(mode=0o700, exist_ok=True)
-    target = folder / "before-update.db"
-    target.unlink(missing_ok=True)
-    conn = db.connect()
-    try:
-        conn.execute("VACUUM INTO ?", (str(target),))
-    finally:
-        conn.close()
-    os.chmod(target, 0o600)
+    backups.snapshot(backups.DIR / "before-update.db")
 
 
 # ---------------------------------------------------------------- downloading and checking

@@ -23,7 +23,7 @@ TMP = tempfile.mkdtemp(prefix="harm-unit-")
 os.environ.update(HARM_DB=os.path.join(TMP, "harm.db"), HARM_AUTO_BACKUP="0", HARM_MONITOR="0")
 sys.path.insert(0, str(ROOT))
 
-from harm import alerts, db, discover, docker, main, monitor, netwatch, power, signing, updater  # noqa: E402
+from harm import alerts, backups, db, discover, docker, main, monitor, netwatch, power, signing, updater  # noqa: E402
 
 db.init()
 results = []
@@ -192,15 +192,16 @@ def _():
     for day in range(1, 10):
         (target / f"harm-202601{day:02d}.db").write_bytes(b"old")
     conn = db.connect()
+    db.set_meta(conn, "pw", "{}")  # set up: an empty HaRM isn't backed up
     db.set_meta(conn, "backup_copy", '{"dir": "%s", "keep": 7}' % str(target).replace("\\", "\\\\"))
     conn.commit()
     conn.close()
-    r = main.copy_backup()
+    r = backups.copy()
     assert r["ok"], r
     copies = sorted(p.name for p in target.glob("harm-*.db"))
     assert len(copies) == 7 and copies[-1] == r["file"], copies
     shutil.rmtree(target)
-    r = main.copy_backup()
+    r = backups.copy()
     assert not r["ok"] and "connected" in r["error"], r
 
 

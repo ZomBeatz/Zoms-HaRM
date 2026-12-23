@@ -144,7 +144,15 @@ const HELP: [string, string, () => Kid, { keyboard?: boolean }?][] = [
     <p><B>🏷 Label</B> on a device (or <B>🔳 QR labels</B> on Export &amp; Share for several) prints stickers with the name, model, serial, IP and a QR code. Scan the QR with your phone’s camera, or with <B>+ New &gt; Scan a HaRM label</B>, to jump straight to that device.</p>
     <p>Use “Save as PDF” to send them to a label printer, or print on sticker paper.</p>
   </>],
-  ['backups', 'Automatic backups', () => <p>HaRM makes a snapshot of its database every day into data/backups on the server and keeps the last 14. Logins stay encrypted inside them. Settings lists the latest ones. Copy that folder to another disk or machine now and then; a backup on the same drive won’t survive that drive failing.</p>],
+  ['backups', 'Backups and restoring one', () => <>
+    <p>HaRM saves a copy of everything once a day and keeps the last 14 (<A href="#/settings?s=backups">Settings &gt; Data &amp; backups</A>). Logins stay encrypted inside. If a backup doesn’t work, Home says so.</p>
+    <L items={[
+      <><B>Copy to a second place</B>: puts each day’s backup on a NAS share or USB drive too. A backup on the same disk as HaRM won’t survive that disk failing.</>,
+      <><B>Restore…</B> next to a backup, or <B>Restore from a file…</B>: shows what’s in it next to what’s in HaRM now. Enter the master password it was made with, and HaRM goes back to how it was then.</>,
+      <><B>Changed your mind?</B> HaRM saves how it was first, as <B>Before a restore</B> in the same list. Restore that one to go back.</>,
+      <><B>A new computer</B>: install HaRM there and choose <B>Used HaRM before? Restore a backup</B> on its first screen.</>,
+    ]} />
+  </>],
   ['import', 'Fill in specs automatically', () => <>
     <p>Instead of typing CPU, RAM, drives and network cards by hand, let HaRM read them. Open the device and click <B>⇩ Import specs</B>, then pick one of three ways:</p>
     <L items={[

@@ -8,6 +8,7 @@ import { NoteItem } from '../lib/notes';
 import { Pending, useLoad } from '../app/router';
 import { WhatToTry } from '../app/tour';
 import { UpdateAsk, UpdateBanner, UpdatedBanner } from '../dialogs/update';
+import { SecondPlaceAsk } from '../dialogs/backups';
 import { AuditTarget, auditWord } from '../lib/audit';
 import { on } from '../lib/features';
 
@@ -44,6 +45,7 @@ export default function Dashboard() {
     <span className="muted">{r.since ? ` since ${clock(r.since)}, ${forHowLong(r.since)}` : ''}</span></>));
   (mon ? d.services_down || [] : []).forEach((r: Row) => item('📶', <>{r.name} on <A href={`#/devices/${r.device_id}`}>{r.device_name}</A> <span className="badge bad">Not answering</span>
     <span className="muted">{r.detail ? ` ${r.detail}` : ''}</span></>));
+  (d.backup || []).forEach((p: Row) => item('🗄', <>{`${p.text} `}<A href="#/settings?s=backups">Backups</A>{' '}<span className={`badge ${p.level === 'bad' ? 'bad' : 'warn'}`}>{p.level === 'bad' ? 'Problem' : 'Look'}</span></>));
   const mt = admin ? d.maintenance : null;
   // Many of one kind (an old Proxmox backup for each VM) make one row, not one each.
   const probs: Row[] = mt?.problems || [];
@@ -79,6 +81,7 @@ export default function Dashboard() {
     <UpdatedBanner />
     <UpdateBanner u={upd} />
     <UpdateAsk u={upd} then={back} />
+    <SecondPlaceAsk ask={!!d.backup_ask && !(upd.enabled === false && upd.asked === false)} then={back} />
     {isEmpty ? <div className="card onboarding">
       <h3>Getting started</h3>
       <ol>

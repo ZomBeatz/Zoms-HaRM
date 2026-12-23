@@ -172,7 +172,7 @@ In your own data folder, never next to the app, so updating or reinstalling can'
 - **Linux:** `~/.local/share/com.zombeatz.zoms-harm`
 - **Server or a copy run from source:** the `data` folder next to HaRM.
 
-It holds the database, its daily backups and HaRM's certificates. **Settings > Data & backups** downloads a copy. Details: [Data and backups](https://docs.zombeatzmedia.com/harm/data-and-backups) (on a server: [Server backups](https://docs.zombeatzmedia.com/harm/server-backups)).
+It holds the database, its daily backups and HaRM's certificates. **Settings > Data & backups** downloads a copy, copies them to a second disk, and restores one. Details: [Data and backups](https://docs.zombeatzmedia.com/harm/data-and-backups) (on a server: [Server backups](https://docs.zombeatzmedia.com/harm/server-backups)).
 </details>
 
 <details>
@@ -252,7 +252,7 @@ scripts/          Installers, demo, packaging, certificates, screenshots
 web-demo/         Online demo: runs harm/ in the browser with Pyodide (built by .github/workflows/demo.yml)
 packaging/        Installers: PyInstaller, Inno Setup (Windows), nfpm and AppImage (Linux)
 .github/workflows build.yml makes the installers on a version tag (a draft release); demo.yml publishes the demo
-tests/            smoke.py, full_test.py, unit_test.py, panel_test.py (the control panel), and pages_test.mjs (every page in a browser)
+tests/            smoke.py, full_test.py, unit_test.py, backups_test.py, panel_test.py (the control panel), and pages_test.mjs (every page in a browser)
 ```
 
 </details>
@@ -296,7 +296,8 @@ tests/            smoke.py, full_test.py, unit_test.py, panel_test.py (the contr
 - **Alerts.** They're sent while HaRM is locked, so their secrets (email
   password, ntfy token, webhook address) are encrypted with a separate key in
   `alerts.key` in the data folder, which isn't part of backups.
-- **Backups.** Settings > Backup downloads a consistent SQLite snapshot.
+- **Backups.** Settings > Data & backups downloads a consistent SQLite snapshot and restores one. Restoring needs the
+  backup's own master password (and 2FA code) or recovery code.
   Secrets stay encrypted inside it and only your master password or recovery
   code opens them. CSV exports never include secrets, and cells are escaped
   against spreadsheet formula injection.

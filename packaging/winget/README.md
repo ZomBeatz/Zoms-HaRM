@@ -4,9 +4,9 @@
 
 ## Once: hand in the first version
 
-1. After a release is published, run `python3 scripts/winget-manifest.py 0.3.8` with its version. It makes `dist/winget/ZomBeatz/ZomsHaRM/<version>/`.
+1. After a release is published, run `python3 scripts/winget-manifest.py 0.3.9` with its version. It makes `dist/winget/ZomBeatz/ZomsHaRM/<version>/`.
 2. In the ZomBeatz fork of [winget-pkgs](https://github.com/ZomBeatz/winget-pkgs), press **Sync fork**, open `manifests/z`, then **Add file > Upload files**.
-3. Drag the `ZomBeatz` folder from `dist/winget/` onto the page. Choose **Create a new branch**, then **Propose changes** and **Create pull request**. The title is `New package: ZomBeatz.ZomsHaRM version 0.3.8`.
+3. Drag the `ZomBeatz` folder from `dist/winget/` onto the page. Choose **Create a new branch**, then **Propose changes** and **Create pull request**. The title is `New package: ZomBeatz.ZomsHaRM version 0.3.9`.
 4. Microsoft's checks run by themselves, and a person approves it.
 
 ## Once: let releases do it from then on

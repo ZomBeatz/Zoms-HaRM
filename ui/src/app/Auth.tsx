@@ -8,6 +8,8 @@ import { Small } from '../ui/bits';
 import { startApp } from './session';
 import { themeIcon } from './theme';
 import { BrandName } from './Shell';
+import { afterRestore, BackupFile, backupName, RestoreForm } from '../dialogs/backups';
+import { fmtWhen, type Row } from '../lib/util';
 
 interface AuthField { k: string; label: string; type?: string; ac?: string; inputmode?: React.HTMLAttributes<HTMLInputElement>['inputMode']; ph?: string; optional?: boolean }
 
@@ -56,14 +58,36 @@ export function showRecoveryCode(code: string, then?: () => void, extra?: string
   modal('Save your recovery code', m => <Body close={() => m.close(true)} />, { noClose: true, beforeClose: () => false });
 }
 
+/* A new computer, or a database that was damaged: bring a backup in instead of starting empty. */
+function FirstRestore({ onRecover, footer }: { onRecover: () => void; footer: React.ReactNode }) {
+  const [list, setList] = useState<Row[]>([]);
+  const [b, setB] = useState<Row | null>(null);
+  const damaged = S.auth?.damaged as string | null;
+  useEffect(() => { api('GET', '/backups').then(r => setList(r.backups || [])).catch(() => { /* a file still works */ }); }, []);
+  if (b) return <RestoreForm key={b.id} b={b} first onCancel={() => setB(null)} onDone={r => { if (r.recover) onRecover(); else afterRestore(r, !list.some(x => x.id === b.id)); }} />;
+  return <div>
+    {damaged ? <p className="warn-text" role="alert">HaRM’s database was damaged and couldn’t be opened. Nothing was deleted: it’s kept in the data folder as <span className="mono">{damaged}</span>. {list.length ? 'Your newest backup is below.' : 'Restore a backup if you have one.'}</p>
+      : <p>Bring back your devices, logins and settings from a HaRM backup: a file that ends in <span className="mono">.db</span>.</p>}
+    {list.length ? <><ul className="plain-list backup-list">{list.slice(0, 5).map((x, i) => <li key={x.id}><span><b>{fmtWhen(x.at)}</b>{backupName(x) ? ` · ${backupName(x)}` : ''}</span>
+      <Small label="Restore…" cls={i ? '' : 'primary'} onClick={() => setB(x)} /></li>)}</ul></> : null}
+    <BackupFile label={list.length ? 'Choose another file…' : 'Choose a backup file…'} cls={`block${list.length ? '' : ' primary'}`} onPick={setB} />
+    {list.length || damaged ? null : <p className="muted small">HaRM keeps its backups in the <span className="mono">backups</span> folder of its data folder, and on the second place if you chose one.</p>}
+    {footer}
+  </div>;
+}
+
 export function AuthScreen() {
   const msg = useApp(s => s.authMsg);
-  const [mode, setMode] = useState<'loading' | 'login' | 'setup' | 'recover'>('loading');
+  const [mode, setMode] = useState<'loading' | 'login' | 'setup' | 'recover' | 'restore'>('loading');
   const [err, setErr] = useState('');
   useEffect(() => {
-    api('GET', '/auth/status').then(st => { S.auth = st; setMode(st.setup ? 'login' : 'setup'); }).catch(e => setErr(e.message));
+    api('GET', '/auth/status').then(st => {
+      S.auth = st;
+      setMode(S.authMode || (st.setup ? 'login' : st.damaged ? 'restore' : 'setup'));
+      S.authMode = '';
+    }).catch(e => setErr(e.message));
   }, []);
-  const link = (label: string, to: 'login' | 'recover') =>
+  const link = (label: string, to: 'login' | 'recover' | 'setup' | 'restore') =>
     <p className="small center"><a href="#" onClick={e => { e.preventDefault(); setMode(to); }}>{label}</a></p>;
   let body: React.ReactNode = err ? <div className="form-error">{err}</div> : null;
   if (mode === 'setup') body = <AuthForm key="setup" submitLabel="Create vault" fields={[
@@ -73,7 +97,9 @@ export function AuthScreen() {
     if (v.pw !== v.pw2) throw new Error('Passwords do not match');
     const r = await api('POST', '/auth/setup', { password: v.pw });
     showRecoveryCode(r.recovery_code, () => { location.hash = '#/setup'; startApp(); });
-  }} footer={<p className="muted small">Your master password encrypts every stored login. It is never stored and cannot be recovered without the recovery code shown next.</p>} />;
+  }} footer={<><p className="muted small">Your master password encrypts every stored login. It is never stored and cannot be recovered without the recovery code shown next.</p>
+    {S.auth?.demo ? null : link('Used HaRM before? Restore a backup', 'restore')}</>} />;
+  if (mode === 'restore') body = <FirstRestore onRecover={() => setMode('recover')} footer={link(S.auth?.damaged ? 'Start over with an empty HaRM' : 'Back to a new HaRM', 'setup')} />;
   if (mode === 'login') {
     const fields: AuthField[] = [{ k: 'password', label: 'Master password', ac: 'current-password' }];
     if (S.auth?.totp_enabled) fields.push({ k: 'totp', label: '2FA code', type: 'text', ac: 'one-time-code', inputmode: 'numeric', ph: '123456' });
